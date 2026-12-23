@@ -27,6 +27,9 @@
         <button id="lights" title="Aydınlatma direkleri">
           <i data-lucide="lightbulb"></i><span>Direkler</span>
         </button>
+        <button id="panels" title="Elektrik panoları">
+          <i data-lucide="zap"></i><span>Panolar</span>
+        </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
         </button>
@@ -134,6 +137,41 @@
               <option value="8">8 m</option>
             </select></label
           >
+          <div id="equipment" hidden>
+            <div class="tabs" id="panelTypes">
+              <button>Küçük</button><button>Büyük</button>
+            </div>
+            <div id="sizes">
+              <label
+                >En (m)<input
+                  type="number"
+                  id="eqW"
+                  min=".05"
+                  max="50"
+                  step=".001"
+                  value=".8"
+              /></label>
+              <label
+                >Derinlik (m)<input
+                  type="number"
+                  id="eqD"
+                  min=".05"
+                  max="50"
+                  step=".001"
+                  value=".4"
+              /></label>
+              <label
+                >Yükseklik (m)<input
+                  type="number"
+                  id="eqH"
+                  min=".05"
+                  max="50"
+                  step=".001"
+                  value="1.2"
+              /></label>
+            </div>
+            <button id="eqResize">Ölçüleri uygula</button>
+          </div>
           <button class="primary" id="postAdd">
             <i data-lucide="plus"></i>Direk ekle
           </button>
@@ -246,6 +284,7 @@
         ><button id="import">Planı içe aktar</button>
       </div>
       <input type="file" id="file" hidden accept=".json" />
+      <button id="backup" hidden>Güncelleme öncesi yedeği indir</button>
       <hr />
       <h3>Ölçek kalibrasyonu</h3>
       <p>

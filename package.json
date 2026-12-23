@@ -6,7 +6,7 @@
     "test": "node --test layout.test.js planning.test.js",
     "dev": "vite",
     "build": "vite build --base=./ --outDir docs",
-    "test:browser": "node browser.test.mjs && node drag.test.mjs && node studio.test.mjs && node delete.test.mjs && node poles.test.mjs"
+    "test:browser": "node browser.test.mjs && node drag.test.mjs && node studio.test.mjs && node delete.test.mjs && node poles.test.mjs && node copy.test.mjs && node equipment.test.mjs"
   },
   "keywords": [],
   "author": "",

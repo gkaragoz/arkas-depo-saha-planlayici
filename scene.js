@@ -393,13 +393,63 @@ export function drawPosts(posts, selected, editing) {
   for (const post of posts) {
     const [x, z, h, id] = post
     const active = post === selected
-    box(x, h / 2, z, 0.36, h, 0.36, active ? 0x175aff : 0x566681)
-    box(x, h, z, 2.6, 0.35, 0.65, active ? 0x175aff : 0x344967)
-    box(x, h + 0.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
-    box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
+    if (post[4]) {
+      const w = post[5] / land.scale.x,
+        d = post[6] / land.scale.x
+      const trim = active ? 0x175aff : 0x374964
+      box(x, 0.3 + h * 0.5, z, w, h, d, active ? 0x8db7ff : 0xc3cedb)
+      box(x, 0.3 + h * 0.06, z, w, h * 0.12, d, trim)
+      box(x, 0.3 + h * 0.95, z, w, h * 0.1, d, 0xffb11b)
+      const doors = post[4] === 'large' ? 2 : 1
+      for (let i = 0; i < doors; i++) {
+        const u = x + w * ((i + 0.5) / doors - 0.5)
+        box(
+          u,
+          0.3 + h * 0.51,
+          z + d * 0.495,
+          (w * 0.93) / doors,
+          h * 0.73,
+          d * 0.025,
+          0xe8edf6,
+        )
+        box(
+          u,
+          0.3 + h * 0.62,
+          z + d * 0.51,
+          (w * 0.21) / doors,
+          h * 0.13,
+          d * 0.02,
+          0xffb11b,
+        )
+        box(
+          u + (w * 0.33) / doors,
+          0.3 + h * 0.46,
+          z + d * 0.51,
+          (w * 0.045) / doors,
+          h * 0.12,
+          d * 0.03,
+          trim,
+        )
+        for (let j = 0; j < 3; j++)
+          box(
+            u,
+            0.3 + h * (0.22 + j * 0.035),
+            z + d * 0.51,
+            (w * 0.56) / doors,
+            h * 0.013,
+            d * 0.02,
+            trim,
+          )
+      }
+    } else {
+      box(x, h / 2, z, 0.36, h, 0.36, active ? 0x175aff : 0x566681)
+      box(x, h, z, 2.6, 0.35, 0.65, active ? 0x175aff : 0x344967)
+      box(x, h + 0.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
+      box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
+    }
     if (editing) {
       const badge = document.createElement('span')
-      badge.textContent = id
+      badge.textContent = post[4] ? '⚡' + id : id
       badge.className = 'lampBadge' + (active ? ' active' : '')
       canvas.parentElement.append(badge)
       badges.push(badge)
@@ -438,7 +488,15 @@ export function hitPost(e, editing) {
       nearest = post
     }
   }
-  return nearest
+  if (nearest) return nearest
+  const point = floorPoint(e)
+  if (point)
+    return lampList.find(
+      (p) =>
+        p[4] &&
+        Math.abs(p[0] * land.scale.x - point.x) <= p[5] / 2 &&
+        Math.abs(p[1] * land.scale.x - point.z) <= p[6] / 2,
+    )
 }
 const ghostLamp = new T.Group()
 const tint = new T.MeshBasicMaterial({ transparent: true, opacity: 0.82 })
@@ -453,11 +511,19 @@ for (const [y, w, h, d] of [
   ghostLamp.add(mesh)
 }
 scene.add(ghostLamp)
+const ghostEquipment = new T.Mesh(cube, tint)
+scene.add(ghostEquipment)
+ghostEquipment.visible = false
 ghostLamp.visible = false
 export function previewPost(post, k, ok) {
-  ghostLamp.visible = !!post
+  ghostLamp.visible = !!post && !post[4]
+  ghostEquipment.visible = !!post?.[4]
   if (post) {
     const [x, z, h] = post
+    if (post[4]) {
+      ghostEquipment.position.set(x * k, 0.3 + h / 2, z * k)
+      ghostEquipment.scale.set(post[5], h, post[6])
+    }
     ghostLamp.scale.set(k, h, k)
     ghostLamp.position.set(x * k, 0, z * k)
     tint.color.set(ok ? 0x00bd85 : 0xe43447)
@@ -755,6 +821,71 @@ export function zoom(v) {
 export function pan(active) {
   controls.mouseButtons.LEFT = active ? T.MOUSE.PAN : T.MOUSE.ROTATE
 }
+const handles = []
+let handleBox, activeHandle
+export function initHandles(begin) {
+  for (const [axis, sign, name] of [
+    ['x', 1, 'Sağa'],
+    ['x', -1, 'Sola'],
+    ['z', 1, 'Aşağı'],
+    ['z', -1, 'Yukarı'],
+  ]) {
+    const node = document.createElement('button')
+    node.className = 'copyHandle'
+    node.dataset.axis = axis
+    node.dataset.sign = sign
+    node.hidden = true
+    node.title = name + ' kopyala · Sayıyı değiştirmek için sürükle'
+    node.setAttribute('aria-label', name + ' kopyala')
+    node.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>'
+    const handle = { node, axis, sign }
+    node.onpointerdown = (e) => begin(e, handle)
+    node.onclick = (e) => {
+      if (!e.detail && !e.pointerType) begin(null, handle)
+    }
+    canvas.after(node)
+    handles.push(handle)
+  }
+}
+export function showHandles(b, active) {
+  handleBox = b
+  activeHandle = active
+  positionHandles()
+  refresh()
+}
+function positionHandles() {
+  const b = handleBox
+  if (!b) {
+    for (const h of handles) h.node.hidden = true
+    return
+  }
+  const w = canvas.clientWidth / 2,
+    h = canvas.clientHeight / 2
+  const center = new T.Vector3(b.x, b.y + b.h + 0.3, b.z)
+  const c = center.clone().project(cam)
+  for (const handle of handles) {
+    const { node, axis, sign } = handle
+    const p = center.clone()
+    p[axis] += (sign * (axis === 'x' ? b.w : b.d)) / 2
+    p.project(cam)
+    const angle = Math.atan2((c.y - p.y) * h, (p.x - c.x) * w)
+    const x = (1 + p.x) * w + 22 * Math.cos(angle),
+      y = (1 - p.y) * h + 22 * Math.sin(angle)
+    node.hidden = activeHandle
+      ? handle !== activeHandle
+      : Math.abs(p.z) > 1 ||
+        x < 14 ||
+        y < 14 ||
+        x > 2 * w - 14 ||
+        y > 2 * h - 14
+    if (node.hidden) continue
+    node.classList.toggle('pulling', !!activeHandle)
+    node.style.left = x + 'px'
+    node.style.top = y + 'px'
+    node.style.transform = 'translate(-50%,-50%) rotate(' + angle + 'rad)'
+  }
+}
 const compass = document.querySelector('#north'),
   scale = document.querySelector('#scale')
 const fleet = traffic(scene)
@@ -790,6 +921,7 @@ function frame(now = 0) {
   scale.style.width = m * unit + 'px'
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
+  if (handleBox) positionHandles()
   badges.forEach((badge, i) => {
     const p = lampPoint(lampList[i])
     badge.hidden = Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1

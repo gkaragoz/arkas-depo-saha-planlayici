@@ -1,4 +1,4 @@
-import { fits, poles, yard, above } from './layout.js'
+import { fits, poles, yard, above, footprint, intersects } from './layout.js'
 import { overlap } from './group.js'
 
 // The preview and the final click must use the same collision checks.
@@ -53,14 +53,9 @@ export function placement({
     }
     if (best) return { q: best, ok: true, label: 'Hizalı' }
   }
-  if (
-    posts.some(
-      ([x, z]) =>
-        Math.abs(q.x - x * k) < q.w / 2 + 0.32 * k &&
-        Math.abs(q.z - z * k) < q.d / 2 + 0.32 * k,
-    )
-  )
-    return { q, reason: 'Aydınlatma direği' }
+  const obstacle = posts.find((item) => intersects(q, footprint(item, k)))
+  if (obstacle)
+    return { q, reason: obstacle[4] ? 'Elektrik panosu' : 'Aydınlatma direği' }
   if (!fits(q, yard(k), posts)) return { q, reason: 'Yerleşim sınırı dışında' }
   const collision = boxes.find((a) => !a.y && overlap(q, a, gap))
   if (collision)

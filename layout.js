@@ -30,39 +30,56 @@ export const defaultPosts = [
   ...poles.map(([x, z], i) => [x, z, 10, i + 1]),
   ...Array.from({ length: 12 }, (_, i) => [6 + i * 12, -4, 8, i + 10]),
 ]
-export function poleIssue([x, z, h, id], posts, boxes, k) {
-  if (
-    ![x, z].every(Number.isFinite) ||
-    ![8, 10].includes(h) ||
-    !Number.isSafeInteger(id) ||
-    id < 1
+// Existing 4-tuples are lamps. Rectangular equipment adds type, width and
+// depth in metres. Only the centre follows the survey calibration.
+export function footprint([x, z, , , type, w, d], k) {
+  return { x: x * k, z: z * k, w: type ? w : 0.64 * k, d: type ? d : 0.64 * k }
+}
+export function intersects(a, b) {
+  return (
+    Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1e-7 &&
+    Math.abs(a.z - b.z) < (a.d + b.d) / 2 - 1e-7
   )
-    return 'Geçersiz direk'
-  const edge = x >= 1 && x <= 150 && z >= -7 && z <= 0
+}
+export function poleIssue(item, posts, boxes, k) {
+  const [x, z, h, id, type, w, d] = item
+  if (item.length === 7) {
+    if (
+      !['small', 'large'].includes(type) ||
+      ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
+    )
+      return 'Ölçüler 0,05–50 m arasında olmalı'
+  } else if (item.length !== 4 || ![8, 10].includes(h)) return 'Geçersiz direk'
+  if (![x, z].every(Number.isFinite) || !Number.isSafeInteger(id) || id < 1)
+    return 'Geçersiz nesne'
+  const edge = !type && x >= 1 && x <= 150 && z >= -7 && z <= 0
+  const rect = footprint(item, k)
+  const a = rect.w / (2 * k),
+    b = rect.d / (2 * k)
   if (
     !edge &&
-    ![-0.32, 0.32].every((dx) =>
-      [-0.32, 0.32].every((dz) => inside(x + dx, z + dz, outline)),
-    )
+    (![-a, a].every((dx) =>
+      [-b, b].every((dz) => inside(x + dx, z + dz, outline)),
+    ) ||
+      outline.some(([u, v]) => Math.abs(x - u) < a && Math.abs(z - v) < b))
   )
     return 'Saha sınırı dışında'
   if (
-    (Math.abs(x - 116) < 1.82 && Math.abs(z - 110) < 47.32) ||
-    (Math.abs(x - 29) < 24.82 && Math.abs(z - 1.3) < 1.32)
+    (Math.abs(x - 116) < 1.5 + a && Math.abs(z - 110) < 47 + b) ||
+    (Math.abs(x - 29) < 24.5 + a && Math.abs(z - 1.3) < 1 + b)
   )
     return 'Yaya yolu'
-  if (Math.abs(x - 374) < 7.32 && Math.abs(z - 178) < 7.82)
+  if (Math.abs(x - 374) < 7 + a && Math.abs(z - 178) < 7.5 + b)
     return 'Giriş binası'
-  if (posts.some(([u, v]) => Math.abs(x - u) < 2.6 && Math.abs(z - v) < 1))
-    return 'Başka bir direkle çakışıyor'
   if (
-    boxes.some(
-      (b) =>
-        Math.abs(x * k - b.x) < b.w / 2 + 0.32 * k &&
-        Math.abs(z * k - b.z) < b.d / 2 + 0.32 * k,
+    posts.some((p) =>
+      !type && !p[4]
+        ? Math.abs(x - p[0]) < 2.6 && Math.abs(z - p[1]) < 1
+        : intersects(rect, footprint(p, k)),
     )
   )
-    return 'Konteynerle çakışıyor'
+    return 'Başka bir nesneyle çakışıyor'
+  if (boxes.some((box) => intersects(rect, box))) return 'Konteynerle çakışıyor'
   return ''
 }
 export function validPosts(list, k) {
@@ -72,10 +89,7 @@ export function validPosts(list, k) {
   )
     return false
   return list.every(
-    (a, i) =>
-      Array.isArray(a) &&
-      a.length === 4 &&
-      !poleIssue(a, list.slice(0, i), [], k),
+    (a, i) => Array.isArray(a) && !poleIssue(a, list.slice(0, i), [], k),
   )
 }
 export const colors = [
@@ -113,11 +127,7 @@ export function fits({ x, z, w, d }, p, posts = poles) {
     e = z + d / 2
   const k = p[0][0] / 4
   return (
-    !posts.some(
-      ([X, Z]) =>
-        Math.abs(x - X * k) < w / 2 + 0.32 * k &&
-        Math.abs(z - Z * k) < d / 2 + 0.32 * k,
-    ) &&
+    !posts.some((item) => intersects({ x, z, w, d }, footprint(item, k))) &&
     [a, b].every((X) => [c, e].every((Z) => inside(X, Z, p))) &&
     !p.some(([X, Z]) => X > a && X < b && Z > c && Z < e)
   )

@@ -1,4 +1,5 @@
 import { stacks, transform, overlap, removeContainers } from './group.js'
+import { copyLane, snapshot } from './copy.js'
 import { placement, exposed, preserveStays } from './placement.js'
 import * as studio from './studio.js'
 import { respace } from './planning.js'
@@ -8,6 +9,7 @@ import './style.css'
 import {
   createIcons,
   MapPin,
+  Zap,
   Lightbulb,
   ChevronDown,
   CloudCheck,
@@ -65,6 +67,7 @@ const icons = () =>
   createIcons({
     icons: {
       MapPin,
+      Zap,
       Lightbulb,
       ChevronDown,
       CloudCheck,
@@ -114,6 +117,33 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
+const revision = 1
+const backupKey = store + '-before-' + revision
+let lastSaved = localStorage.getItem(store),
+  saveError = ''
+function backupLink() {
+  const key = Array.from(
+    { length: revision },
+    (_, i) => store + '-before-' + (revision - i),
+  ).find((key) => localStorage.getItem(key))
+  el('backup').hidden = !key
+  el('backup').onclick = () => {
+    const a = document.createElement('a')
+    a.download = key + '.json'
+    a.href = URL.createObjectURL(
+      new Blob([localStorage.getItem(key)], { type: 'application/json' }),
+    )
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+}
+backupLink()
+window.addEventListener('beforeunload', (e) => {
+  if (saveError) {
+    e.preventDefault()
+    e.returnValue = true
+  }
+})
 let lighting = false,
   post = null,
   postMode = ''
@@ -122,7 +152,7 @@ let {
   k,
   sample,
   posts = defaultPosts,
-} = JSON.parse(localStorage.getItem(store) || 'null') || {
+} = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
   sample: true,
@@ -161,9 +191,29 @@ function notice(s) {
 function apply(q) {
   ;({ B, k, sample, posts } = q)
   try {
-    localStorage.setItem(store, JSON.stringify(q))
-  } catch {
-    el('saved').textContent = 'Kayıt başarısız'
+    if (
+      localStorage.getItem(store) !== lastSaved ||
+      JSON.parse(lastSaved || 'null')?.revision > revision
+    )
+      throw Error('conflict')
+    if (
+      lastSaved &&
+      (JSON.parse(lastSaved).revision ?? 0) < revision &&
+      !localStorage.getItem(backupKey)
+    ) {
+      localStorage.setItem(backupKey, lastSaved)
+      backupLink()
+    }
+    const raw = JSON.stringify({ ...q, revision })
+    localStorage.setItem(store, raw)
+    lastSaved = raw
+    saveError = ''
+  } catch (error) {
+    saveError =
+      error.message === 'conflict'
+        ? 'Kayıt başka sekmede değişti'
+        : 'Depolama alanı yetersiz'
+    notice(saveError + ' · Kaydedilemedi, planı dışa aktarın')
   }
   update()
 }
@@ -268,21 +318,64 @@ function nudge(x, z, rotate = false) {
     ),
   )
 }
+let clipboard = [],
+  pull,
+  lastRun
+function copySelection() {
+  clipboard = snapshot(group())
+  notice(clipboard.length + ' konteyner kopyalandı · Ctrl+V ile yerleştir')
+}
+function paste() {
+  if (!clipboard.length) return
+  reset()
+  if (clipboard.length === 1) {
+    const [b] = clipboard
+    dimensions.forEach(
+      (a, i) => (a.value = [Math.max(b.w, b.d), Math.min(b.w, b.d), b.h][i]),
+    )
+    rot = +(b.d > b.w)
+    color = b.color
+    tabs('types', 3)
+    anchor = b
+    mode = 'add'
+  } else mode = 'paste'
+  update()
+  if (innerWidth <= 760) $('aside').classList.add('closed')
+  notice('Yapıştırmak için konum seçin · Esc ile iptal')
+}
+function insertCopies(items) {
+  if (!items) return notice('Yerleşim sınırı, direk veya konteyner engelliyor.')
+  if (B.length + items.length > 5000)
+    return notice('Plan sınırı · 5.000 konteyner')
+  const id = nextId()
+  const added = items.map((a, i) => ({ ...a, id: id + i }))
+  reset()
+  picked = added
+  selected = added[0]
+  commit([...B, ...added])
+  notice(added.length + ' konteyner yapıştırıldı · Ctrl+Z ile geri al')
+}
 function groupDestination(e, show) {
   const p = v.floorPoint(e)
   if (!p) return
+  const items = mode === 'paste' ? clipboard : picked
+  const origin = mode === 'paste' ? items[0] : selected
   const unit = snap ? step / 1000 : 0.001
-  const dx = Math.round((p.x - selected.x) / unit) * unit,
-    dz = Math.round((p.z - selected.z) / unit) * unit
-  const moved = transform(B, picked, k, dx, dz, false, gap(), posts)
+  const dx = Math.round((p.x - origin.x) / unit) * unit,
+    dz = Math.round((p.z - origin.z) / unit) * unit
+  const moved =
+    gap() >= 0 && gap() <= 50
+      ? transform(B, items, k, dx, dz, false, gap(), posts)
+      : undefined
   if (show)
     v.previewGroup(
-      moved || picked.map((b) => ({ ...b, x: b.x + dx, z: b.z + dz })),
+      moved || items.map((b) => ({ ...b, x: b.x + dx, z: b.z + dz })),
       !!moved,
     )
   return moved
 }
 function reset() {
+  lastRun = null
   lighting = false
   post = null
   postMode = ''
@@ -329,18 +422,21 @@ function update() {
     moving = mode === 'move',
     placing = !!mode
   const many = picked.length > 1,
-    batch = mode === 'batch'
-  const arr = batch
-    ? B.filter((a) => !picked.includes(a))
-    : moving
-      ? B.filter((a) => a !== selected)
-      : B
+    batch = mode === 'batch' || mode === 'paste'
+  const arr =
+    mode === 'batch'
+      ? B.filter((a) => !picked.includes(a))
+      : moving
+        ? B.filter((a) => a !== selected)
+        : B
   obstacles = arr
   el('cursorNote').hidden = true
   v.canvas.style.cursor = placing ? 'crosshair' : 'grab'
   v.draw(arr, k, new Set(group().map((a) => a.id)))
   v.origin(moving ? selected : null)
-  v.tagSelection(!many && !placing ? selected : null)
+  const handles = selected && !many && !placing && !multi
+  v.tagSelection(!handles && !many && !placing ? selected : null)
+  v.showHandles(handles ? selected : null)
   v.preview()
   targets =
     placing && !batch && valid(b) && gap() >= 0 && gap() <= 50
@@ -408,7 +504,7 @@ function update() {
     if (many) {
       el('selected').querySelector('p').textContent =
         'Del ile yalnızca seçili ' + picked.length + ' konteyneri silin.'
-      for (const id of ['stack', 'copy']) el(id).hidden = true
+      el('stack').hidden = true
       el('delete').innerHTML = '<i data-lucide="trash-2"></i>Seçilileri sil'
     }
     el('delete').title = many ? 'Seçilileri sil (Del)' : 'Konteyneri sil (Del)'
@@ -472,16 +568,8 @@ function update() {
       commit([...B, q])
     })
     click('copy', () => {
-      dimensions.forEach(
-        (a, i) => (a.value = [Math.max(b.w, b.d), Math.min(b.w, b.d), b.h][i]),
-      )
-      rot = +(b.d > b.w)
-      color = b.color
-      tabs('types', 3)
-      reset()
-      anchor = b
-      mode = 'add'
-      update()
+      copySelection()
+      paste()
     })
   }
   art(b)
@@ -510,7 +598,7 @@ function update() {
           ? 'Grup taşıma için kalan katları da seçin.'
           : 'Grup olarak taşımak için yeni konumu seçin.'
         : selected
-          ? 'Sürükleyin veya Taşı ile hedef seçin.'
+          ? 'Taşımak için gövdeyi, kopyalamak için okları sürükleyin.'
           : 'Eklemek için sahada bir nokta seçin. Taşımak için bir konteyneri sürükleyin.'
   el('place').innerHTML =
     many && !placing
@@ -536,6 +624,12 @@ function update() {
       'Kutuyla seçin veya konteynerlere tıklayın · Ctrl+A tümünü seçer'
   if (batch)
     el('hint').textContent = 'Grubu taşımak için tıklayın · Esc ile iptal'
+  if (mode === 'paste')
+    el('hint').textContent =
+      clipboard.length + ' konteyneri yapıştırmak için tıklayın · Esc ile iptal'
+  if (handles)
+    el('hint').textContent =
+      'Okları çekerek çoğaltın · Ctrl+C Kopyala · Ctrl+V Yapıştır'
   el('plan').innerHTML =
     (sample ? 'Örnek yerleşim' : 'Yerel plan') +
     ' · ' +
@@ -554,14 +648,46 @@ function update() {
   el('saved').innerHTML =
     '<i data-lucide="cloud-check"></i>' +
     (sample ? 'Örnek plan' : 'Yerel kayıt')
+  if (saveError) el('saved').textContent = 'Kaydedilemedi'
   renderLights()
   icons()
 }
-function openLights(chosen = null, action = '') {
+let tool = 'lights',
+  panelType = 'small'
+tabs('panelTypes', 0)
+const sizes = ['eqW', 'eqD', 'eqH'].map(el)
+const tools = {
+  lights: ['Direk', 'Aydınlatma', 'lightbulb'],
+  panels: ['Pano', 'Elektrik panoları', 'zap'],
+}
+function kind(p) {
+  return p[4] ? 'panels' : 'lights'
+}
+function nameOf(p) {
+  return tools[kind(p)][0] + ' #' + p[3]
+}
+function sizeValues() {
+  return sizes.map((i) => i.valueAsNumber)
+}
+function setSizes(type, values) {
+  panelType = type
+  tabs('panelTypes', type === 'small' ? 0 : 1)
+  values.forEach((n, i) => (sizes[i].value = n))
+}
+Array.from(el('panelTypes').children).forEach(
+  (btn, i) =>
+    (btn.onclick = () =>
+      i
+        ? setSizes('large', [2, 0.8, 2.2])
+        : setSizes('small', [0.8, 0.4, 1.2])),
+)
+function openLights(chosen = null, action = '', target = tool) {
   reset()
   lighting = true
   post = chosen
+  tool = chosen ? kind(chosen) : target
   postMode = action
+  if (post?.[4]) setSizes(post[4], [post[5], post[6], post[2]])
   $('aside').classList.toggle('closed', !!action && innerWidth <= 760)
   update()
 }
@@ -570,82 +696,117 @@ function renderLights() {
   v.drawPosts(posts, post, lighting)
   el('body').hidden = lighting
   el('postPanel').hidden = !lighting
-  el('lights').classList.toggle('chosen', lighting)
-  el('lights').setAttribute('aria-pressed', lighting)
-  $('.heading em').innerHTML = lighting
-    ? '<i data-lucide="lightbulb"></i>'
-    : '<i data-lucide="package-plus"></i>'
+  for (const id in tools) {
+    const active = lighting && tool === id
+    el(id).classList.toggle('chosen', active)
+    el(id).setAttribute('aria-pressed', active)
+  }
+  const [label, title, icon] = tools[tool]
+  $('.heading em').innerHTML =
+    '<i data-lucide="' + (lighting ? icon : 'package-plus') + '"></i>'
   if (!lighting) return
   $('h2').textContent =
-    postMode === 'add'
-      ? 'Direk ekle'
-      : post
-        ? 'Direk #' + post[3]
-        : 'Aydınlatma'
+    postMode === 'add' ? label + ' ekle' : post ? nameOf(post) : title
+  const options = posts.filter((a) => kind(a) === tool)
   el('postList').replaceChildren(
-    new Option('Direk seç · ' + posts.length + ' adet', ''),
-    ...posts.map(
-      (a) => new Option('Direk #' + a[3] + ' · ' + a[2] + ' m', a[3]),
+    new Option(label + ' seç · ' + options.length + ' adet', ''),
+    ...options.map(
+      (a) =>
+        new Option(
+          nameOf(a) +
+            ' · ' +
+            (a[4] ? [a[5], a[6], a[2]].join(' × ') : a[2]) +
+            ' m',
+          a[3],
+        ),
     ),
   )
+  el('postList').setAttribute('aria-label', label + ' seç')
   el('postList').value = post?.[3] ?? ''
   el('postActions').hidden = !post || !!postMode
   if (post)
     el('postInfo').textContent =
       'X ' + fmt(post[0] * k) + ' m · Z ' + fmt(post[1] * k) + ' m'
-  el('heightRow').hidden = postMode === 'move'
+  el('heightRow').hidden = tool !== 'lights' || postMode === 'move'
+  el('equipment').hidden = tool === 'lights' || postMode === 'move'
+  el('eqResize').hidden = !post || !!postMode
   el('postAdd').innerHTML = postMode
     ? '<i data-lucide="x"></i>İptal · Esc'
-    : '<i data-lucide="plus"></i>Direk ekle'
+    : '<i data-lucide="plus"></i>' + label + ' ekle'
   el('postHelp').textContent = postMode
-    ? 'Yeni konumu seçin. Yeşil önizleme uygun, kırmızı önizleme engelli konumu gösterir.'
-    : 'Taşımak veya silmek için haritadaki numaraya tıklayın ya da listeden bir direk seçin.'
+    ? 'Haritada serbestçe konum seçin. Kırmızı alanlar uygun değil.'
+    : tool === 'lights'
+      ? 'Haritadan veya listeden bir direk seçin.'
+      : 'Ölçüler metre cinsindendir. Yerleşim ızgaradan bağımsızdır.'
   el('hint').textContent = postMode
     ? 'Konum seçin · Esc ile iptal'
-    : 'Direk seçin · Del ile silin · Ctrl+Z ile geri alın'
+    : label + ' seçin · Del ile silin · Ctrl+Z ile geri alın'
   v.canvas.style.cursor = postMode ? 'crosshair' : 'grab'
 }
 function savePost(next) {
-  const message = next ? (post ? ' taşındı' : ' eklendi') : ' silindi'
-  const id = (next || post)[3]
+  const message = next ? (post ? ' güncellendi' : ' eklendi') : ' silindi'
+  const label = nameOf(next || post)
   const list = post ? posts.filter((a) => a !== post) : posts
   reset()
   lighting = true
   post = next
   $('aside').classList.remove('closed')
   commit(B, k, false, false, next ? [...list, next] : list)
-  notice('Direk #' + id + message + ' · Ctrl+Z ile geri al')
+  notice(label + message + ' · Ctrl+Z ile geri al')
 }
-function pointPost(e, place) {
-  const point = v.floorPoint(e)
-  if (!point) return v.previewPost()
-  const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
-  const next = [
-    Math.round(point.x * 1000) / 1000 / k,
-    Math.round(point.z * 1000) / 1000 / k,
-    post?.[2] ?? Number(el('postHeight').value),
-    id,
-  ]
-  const issue = poleIssue(
+function equipment(x, z, id) {
+  if (tool === 'lights') return [x, z, Number(el('postHeight').value), id]
+  const [w, d, h] = sizeValues()
+  return [x, z, h, id, panelType, w, d]
+}
+function checkEquipment(next) {
+  return poleIssue(
     next,
     posts.filter((a) => a !== post),
     B,
     k,
   )
+}
+function pointPost(e, place) {
+  const point = v.floorPoint(e)
+  if (!point) return v.previewPost()
+  const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
+  const x = Math.round(point.x * 1000) / 1000 / k,
+    z = Math.round(point.z * 1000) / 1000 / k
+  const next = post ? [x, z, ...post.slice(2)] : equipment(x, z, id)
+  const issue = checkEquipment(next)
   if (place) return issue ? notice(issue) : savePost(next)
-  v.previewPost(next, k, !issue)
+  v.previewPost(
+    next.every((n) => typeof n !== 'number' || Number.isFinite(n))
+      ? next
+      : null,
+    k,
+    !issue,
+  )
   tip(
     e,
-    issue || fmt(point.x) + ' m · ' + fmt(point.z) + ' m',
+    issue || fmt(point.x, 3) + ' m · ' + fmt(point.z, 3) + ' m',
     issue ? 'invalid' : 'valid',
   )
 }
-click('lights', () => (lighting ? stop() : openLights()))
+for (const id in tools)
+  click(id, () => (lighting && tool === id ? stop() : openLights(null, '', id)))
 click('postClose', stop)
-click('postAdd', () => (postMode ? openLights(post) : openLights(null, 'add')))
+click('eqResize', () => {
+  const next = equipment(post[0], post[1], post[3])
+  const issue = checkEquipment(next)
+  if (issue) return notice(issue)
+  savePost(next)
+})
+click('postAdd', () => {
+  if (postMode) return openLights(post)
+  if (tool !== 'lights' && !sizeValues().every((n) => n >= 0.05 && n <= 50))
+    return notice('Ölçüler 0,05–50 m arasında olmalı')
+  openLights(null, 'add')
+})
 click('postMove', () => openLights(post, 'move'))
 click('postFocus', () =>
-  v.home(k, false, { x: post[0] * k, y: 3, z: post[1] * k }),
+  v.home(k, false, { x: post[0] * k, y: post[2] / 2, z: post[1] * k }),
 )
 click('postDelete', () => savePost(null))
 el('postList').onchange = (e) =>
@@ -915,7 +1076,7 @@ el('file').onchange = async (e) => {
     commit(records, q.k, false, scheduleValid, importedPosts)
     v.home(k)
     dialog.close()
-  } catch {
+  } catch (error) {
     alert('Plan geçersiz veya konteynerler çakışıyor.')
   }
   e.target.value = ''
@@ -999,6 +1160,138 @@ function finish(e) {
   commit(old ? B.map((a) => (a === old ? b : a)) : [...B, b])
   notice('#' + b.id + (old ? ' taşındı' : ' eklendi') + ' · Ctrl+Z ile geri al')
 }
+// Keep the editable tail scoped to the most recent uninterrupted pull.
+// Pulling inward must never remove containers that predate that gesture.
+function beginPull(e, handle) {
+  if (pull || !selected || mode || studio.active() || e?.button) return
+  const { node, axis, sign } = handle
+  const y = selected.y + selected.h + 0.3
+  const origin = e && v.floorPoint(e, y)
+  if (e && !origin) return
+  const lane = copyLane(selected, axis, sign, gap(), B, k, posts)
+  const run =
+    lastRun?.boxes === B &&
+    lastRun.handle === handle &&
+    lastRun.gap === gap() &&
+    lastRun.tail.at(-1) === selected
+      ? lastRun
+      : null
+  pull = {
+    ...lane,
+    handle,
+    origin,
+    y,
+    source: selected,
+    tail: run?.tail ?? [],
+    base: run?.base ?? selected,
+    stride: (axis === 'x' ? selected.w : selected.d) + gap(),
+    start: e,
+    moved: false,
+    count: 0,
+  }
+  if (!e) return endPull(1)
+  e.preventDefault()
+  node.setPointerCapture(e.pointerId)
+  v.controls.enabled = false
+  v.showHandles(selected, handle)
+  node.onpointermove = (ev) => {
+    if (pull?.start === e && ev.pointerId === e.pointerId) previewPull(ev)
+  }
+  node.onpointerup = (ev) => {
+    if (pull?.start !== e || ev.pointerId !== e.pointerId) return
+    previewPull(ev)
+    endPull(pull.moved ? pull.requested : 1)
+  }
+  node.onlostpointercapture = node.onpointercancel = (ev) => {
+    if (pull?.start === e && ev.pointerId === e.pointerId) endPull()
+  }
+}
+function previewPull(e) {
+  const p = pull
+  const { axis, sign } = p.handle
+  const point = v.floorPoint(e, p.y)
+  if (Math.hypot(e.clientX - p.start.clientX, e.clientY - p.start.clientY) > 4)
+    p.moved = true
+  const delta = point ? (point[axis] - p.origin[axis]) * sign : 0
+  const n = (p.requested =
+    p.moved && p.stride > 0 ? Math.round(delta / p.stride) : 0)
+  const count = Math.max(-p.tail.length, Math.min(p.result.length, n))
+  if (p.count !== count) {
+    if (p.count < 0 || count < 0) {
+      const hidden = new Set(count < 0 ? p.tail.slice(count) : [])
+      v.draw(
+        B.filter((a) => !hidden.has(a)),
+        k,
+        new Set(),
+      )
+    }
+    p.count = count
+    v.previewGroup(p.result.slice(0, Math.max(0, count)), true)
+    v.showHandles(
+      count > 0
+        ? p.result[count - 1]
+        : count < 0
+          ? (p.tail.at(count - 1) ?? p.base)
+          : p.source,
+      p.handle,
+    )
+  }
+  const label = count < 0 ? -count + ' kopyayı kaldır' : '+' + count + ' kopya'
+  tip(
+    e,
+    label +
+      (n > count
+        ? ' · ' + p.reason
+        : n < count
+          ? ' · Başlangıç'
+          : ' · Esc ile iptal'),
+    n === count ? 'valid' : 'invalid',
+  )
+}
+function endPull(requested = 0) {
+  const p = pull
+  pull = null
+  const { node } = p.handle
+  node.onpointermove =
+    node.onpointerup =
+    node.onpointercancel =
+    node.onlostpointercapture =
+      null
+  if (p.start && node.hasPointerCapture(p.start.pointerId))
+    node.releasePointerCapture(p.start.pointerId)
+  v.controls.enabled = true
+  el('cursorNote').hidden = true
+  v.previewGroup()
+  const count = Math.max(-p.tail.length, Math.min(requested, p.result.length))
+  if (!count) {
+    update()
+    if (requested > 0) notice(p.reason)
+    return
+  }
+  const id = nextId()
+  const copies = p.result
+    .slice(0, Math.max(0, count))
+    .map((b, i) => ({ ...b, id: id + i }))
+  const removed = new Set(count < 0 ? p.tail.slice(count) : [])
+  const tail = [...p.tail.filter((a) => !removed.has(a)), ...copies]
+  selected = tail.at(-1) ?? p.base
+  picked = []
+  commit([...B.filter((a) => !removed.has(a)), ...copies])
+  const byId = new Map(B.map((a) => [a.id, a]))
+  lastRun = {
+    boxes: B,
+    handle: p.handle,
+    gap: gap(),
+    base: byId.get(p.base.id),
+    tail: tail.map((a) => byId.get(a.id)),
+  }
+  notice(
+    Math.abs(count) +
+      (count > 0 ? ' kopya eklendi' : ' kopya kaldırıldı') +
+      ' · Ctrl+Z ile geri al',
+  )
+}
+v.initHandles(beginPull)
 let down
 v.canvas.addEventListener(
   'pointerdown',
@@ -1024,6 +1317,7 @@ function endDrag() {
   v.controls.enabled = true
 }
 function abortGesture() {
+  if (pull) endPull()
   down = null
   endDrag()
   if (direct) cancel()
@@ -1078,7 +1372,7 @@ v.canvas.addEventListener('pointermove', (e) => {
     el('cursorNote').hidden = true
     return
   }
-  if (mode === 'batch') {
+  if (mode === 'batch' || mode === 'paste') {
     groupDestination(e, true)
     return
   }
@@ -1090,7 +1384,7 @@ v.canvas.addEventListener('pointermove', (e) => {
     const b = v.hit(e, false)
     const lamp = !b && v.hitPost(e, false)
     v.canvas.style.cursor = b || lamp ? 'pointer' : 'grab'
-    if (lamp) return tip(e, 'Direk #' + lamp[3] + ' · Seç', 'inspect')
+    if (lamp) return tip(e, nameOf(lamp) + ' · Seç', 'inspect')
     if (b)
       tip(
         e,
@@ -1162,6 +1456,7 @@ v.canvas.addEventListener('pointerup', (e) => {
     update()
     return
   }
+  if (mode === 'paste') return insertCopies(groupDestination(e, false))
   if (mode === 'batch') {
     changeGroup(groupDestination(e, false))
     return
@@ -1180,12 +1475,30 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (studio.active()) return
+  if (pull) {
+    if (e.key === 'Escape') endPull()
+    e.preventDefault()
+    return
+  }
   if (
     dialog.open ||
     clearDialog.open ||
     e.target.matches('input,textarea,[contenteditable=true]')
   )
     return
+  if ((e.ctrlKey || e.metaKey) && !drag && !direct && !lighting && !e.altKey) {
+    const key = e.key.toLowerCase()
+    if (key === 'c' && selected && !mode) {
+      e.preventDefault()
+      if (!e.repeat) copySelection()
+      return
+    }
+    if (key === 'v' && clipboard.length) {
+      e.preventDefault()
+      if (!e.repeat) paste()
+      return
+    }
+  }
   if (
     (e.ctrlKey || e.metaKey) &&
     e.key.toLowerCase() === 'a' &&
@@ -1208,7 +1521,7 @@ window.addEventListener('keydown', (e) => {
     cancel()
     return
   }
-  if (mode && mode !== 'batch' && e.key === 'Alt' && !alt) {
+  if ((mode === 'move' || mode === 'add') && e.key === 'Alt' && !alt) {
     e.preventDefault()
     alt = true
     update()

@@ -134,6 +134,48 @@ canvas {
 canvas:active {
   cursor: grabbing;
 }
+.copyHandle {
+  position: absolute;
+  width: 25px;
+  height: 25px;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #1956de;
+  background: white;
+  border-radius: 50%;
+  border: 1px solid #93baff;
+  box-shadow: 0 2px 7px #0d31644a;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.copyHandle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.copyHandle:hover,
+.copyHandle.pulling {
+  color: white;
+  background: #1852ea;
+  border-color: white;
+}
+.copyHandle.pulling {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .copyHandle {
+    width: 32px;
+    height: 32px;
+  }
+}
 .card,
 #stats > div,
 dialog {
@@ -1024,6 +1066,52 @@ aside.editing #art {
 }
 #postAdd {
   height: 42px;
+}
+.planning #tools #panels {
+  display: none;
+}
+#panelTypes {
+  display: flex;
+}
+#panelTypes button {
+  flex: 1;
+}
+#sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+#sizes label {
+  font-size: 11px;
+  color: #586684;
+}
+#sizes input {
+  width: 100%;
+  padding: 8px 4px;
+  border-radius: 7px;
+  border: 1px solid #dae3f1;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 13px;
+}
+#eqResize,
+#backup {
+  color: #2156d7;
+  background: #eff4ff;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px;
+}
+@media (max-width: 1160px) {
+  #tools span {
+    display: none;
+  }
+}
+@media (max-width: 510px) {
+  header #project {
+    display: none;
+  }
 }
 #postClose {
   color: #245adc;
