@@ -120,6 +120,7 @@ export function createRuler(v, read, save, stop) {
         corners(footprint(p, k)).map((a) => a.map((n) => n / k)),
       ),
     ]
+    if (!v.objectsShown()) paths = [outline, bounds, ...stages]
     if (selected >= measures.length) reset()
     status()
     list.replaceChildren()

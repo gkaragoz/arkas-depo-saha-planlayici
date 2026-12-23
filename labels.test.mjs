@@ -49,6 +49,14 @@ try {
     null,
     { timeout: 20000 },
   )
+  assert.equal(await p.textContent('#satState'), '%100')
+  await click('objects')
+  assert.equal(await p.getAttribute('#objects', 'aria-pressed'), 'false')
+  assert.equal(await p.isVisible('#traffic'), false)
+  assert.equal(await p.getAttribute('#satellite', 'aria-pressed'), 'true')
+  await click('objects')
+  assert.equal(await p.isVisible('#traffic'), true)
+  assert.deepEqual(await read(), saved)
   await p.fill('#satOpacity', '44')
   assert.equal(await p.textContent('#satState'), '%44')
   await click('satellite')

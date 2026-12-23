@@ -510,7 +510,9 @@ shed(-16, 246, 81, 86, 9)
 shed(98, 228, 68, 47, 8, false, -0.12)
 shed(216, 289, 182, 53, 14, true, -0.22)
 shed(375, 370, 360, 67, 15, false, -0.22)
+flush(land)
 shed(374, 178, 11, 12, 4, false, -0.15)
+const gate = flush(land)
 for (let i = 0; i < 8; i++)
   shed(303 + i * 45, -200 + i * 9, 24, 34, 7, false, -0.18)
 for (let i = 0; i < 12; i++) {
@@ -707,6 +709,7 @@ function lampPoint([x, z, h], base = false) {
   ).project(cam)
 }
 export function hitPost(e, editing, preferRoad = false) {
+  if (!lamps.visible) return
   const r = canvas.getBoundingClientRect()
   let nearest,
     limit = editing ? 12 : 5
@@ -1032,6 +1035,7 @@ export function preview(b, ok = true) {
 preview()
 const ray = new T.Raycaster()
 export function hit(e, placing) {
+  if (!cargo.visible) return
   const r = canvas.getBoundingClientRect()
   ray.setFromCamera(
     {
@@ -1166,7 +1170,16 @@ function positionHandles() {
 }
 const compass = document.querySelector('#north'),
   scale = document.querySelector('#scale')
-const fleet = traffic(scene)
+const vehicles = new T.Group()
+scene.add(vehicles)
+const fleet = traffic(vehicles)
+export const objectsShown = () => cargo.visible
+export function showObjects(show) {
+  for (const group of [cargo, lamps, gate, paint, vehicles])
+    group.visible = show
+  renderer.shadowMap.needsUpdate = true
+  refresh()
+}
 export function setTraffic(active) {
   const previous = fleet.enabled()
   if (previous !== active) fleet.toggle()

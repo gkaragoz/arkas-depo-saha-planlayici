@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-BQHeYZq0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BnfbpyuA.css">
+    <script type="module" crossorigin src="./assets/index-BcNhM9Fw.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DZ55B-NZ.css">
   </head>
   <body>
     <header>
@@ -81,28 +81,37 @@
     </header>
     <main>
       <div id="imagery" class="card">
-        <button
-          id="satellite"
-          aria-pressed="false"
-          title="Uydu zeminini göster veya gizle"
-        >
-          <i data-lucide="satellite"></i>Uydu
-        </button>
+        <div id="layerSwitches">
+          <button
+            id="satellite"
+            aria-pressed="false"
+            title="Uydu zeminini göster veya gizle"
+          >
+            <i data-lucide="satellite"></i>Uydu
+          </button>
+          <button
+            id="objects"
+            aria-pressed="true"
+            title="Saha objelerini gizle veya göster"
+          >
+            <i data-lucide="eye"></i>Objeler
+          </button>
+        </div>
         <div id="satOptions" hidden>
           <input
             type="range"
             min="0"
             max="100"
-            value="85"
+            value="100"
             id="satOpacity"
             aria-label="Uydu görünürlüğü"
           />
           <output id="satState" aria-live="polite"></output>
           <a
-            href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9"
+            href="https://www.google.com/maps/@40.7270214,30.0631503,417m/data=!3m1!1e3"
             target="_blank"
             rel="noopener"
-            >© Esri, Vantor, Earthstar Geographics, GIS User Community</a
+            >Google Maps · Boş saha referansı</a
           >
         </div>
       </div>

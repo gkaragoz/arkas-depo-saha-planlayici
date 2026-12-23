@@ -1,36 +1,37 @@
 import * as T from 'three'
 
-// Similarity fit from local survey metres to pixels relative to tile 152961/98546 at z18.
-const c = 2.2028594,
-  s = 0.17471689,
-  u = 640 - 177.3755,
-  v = 384 - 162.6643
+import west from './aerial/west.png'
+import east from './aerial/east.png'
+
+// Inverse of survey.js, shifted by (27,34) to the eastern screenshot.
+const c = 1 / (0.318 * (1 + 0.08 ** 2)),
+  s = 0.08 * c,
+  u = 1329 / 2 - (63 + 27),
+  v = 897 / 2 - (67 + 34)
 async function aerial() {
   const mosaic = document.createElement('canvas')
-  mosaic.width = 1280
-  mosaic.height = 768
+  mosaic.width = 1329
+  mosaic.height = 897
   const ctx = mosaic.getContext('2d')
-  await Promise.all(
-    Array.from({ length: 15 }, async (_, i) => {
-      const x = i % 5,
-        y = Math.floor(i / 5)
+  // Both supplied screenshots share a pixel grid. Use only their unmarked halves.
+  const [left, right] = await Promise.all(
+    [west, east].map(async (src) => {
       const img = new Image()
-      img.crossOrigin = 'anonymous'
-      img.src =
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/' +
-        (98546 + y) +
-        '/' +
-        (152961 + x)
+      img.src = src
       await img.decode()
-      ctx.drawImage(img, x * 256, y * 256, 256, 256)
+      return img
     }),
   )
+  ctx.drawImage(left, 23, 75, 650, 897, 0, 0, 650, 897)
+  ctx.drawImage(right, 650, 0, 679, 897, 650, 0, 679, 897)
   const map = new T.CanvasTexture(mosaic)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const scale = Math.hypot(c, s)
   const plane = new T.Mesh(
-    new T.PlaneGeometry(1280 / scale, 768 / scale).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(mosaic.width / scale, mosaic.height / scale).rotateX(
+      -Math.PI / 2,
+    ),
     new T.MeshBasicMaterial({
       map,
       transparent: true,

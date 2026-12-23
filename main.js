@@ -24,6 +24,8 @@ import {
   Tag,
   Satellite,
   Ruler,
+  Eye,
+  EyeOff,
   Weight,
   Container,
   Scan,
@@ -95,6 +97,8 @@ const icons = () =>
       Tag,
       Satellite,
       Ruler,
+      Eye,
+      EyeOff,
       Weight,
       Container,
       Scan,
@@ -779,6 +783,7 @@ click('originalBounds', () => {
 })
 function update() {
   useBounds(bounds)
+  if (mode || selected || multi || lighting || studio.active()) setObjects(true)
   ruler.sync()
   const zones = stages.map((p) => Math.abs(metrics(p)[0]))
   const stageDifference = area(1) - zones.reduce((sum, n) => sum + n, 0)
@@ -831,7 +836,7 @@ function update() {
     fmt((B.reduce((s, a) => s + (a.y ? 0 : a.w * a.d), 0) * 100) / area(k), 1)
   el('undo').disabled = !history.length
   el('redo').disabled = !future.length
-  el('clearAll').disabled = !B.length
+  el('clearAll').disabled = !B.length || !objectsVisible
   el('options').hidden = !!selected
   $('h2').textContent = many
     ? picked.length + ' konteyner seçili'
@@ -1457,6 +1462,23 @@ function camera(on) {
 }
 click('projection', () => camera(!v.isPerspective()))
 v.setupImagery()
+let objectsVisible = true
+function setObjects(show) {
+  if (objectsVisible === show) return
+  objectsVisible = show
+  v.showObjects(show)
+  const button = el('objects')
+  button.setAttribute('aria-pressed', show)
+  button.innerHTML =
+    '<i data-lucide="' + (show ? 'eye' : 'eye-off') + '"></i>Objeler'
+  document.body.classList.toggle('objectsHidden', !show)
+  icons()
+}
+click('objects', () => {
+  if (!ruler.active && !editingBounds) reset()
+  setObjects(!objectsVisible)
+  update()
+})
 click('top', () => {
   camera(false)
   v.home(k, true)
@@ -1838,7 +1860,7 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
-    if (ruler.active) return
+    if (ruler.active || !objectsVisible) return
     if (
       studio.active() ||
       editingBounds ||
@@ -2164,7 +2186,10 @@ trafficIcon(true)
 studio.setup({
   read: () => ({ B, k, posts }),
   update,
-  stop,
+  stop: () => {
+    setObjects(true)
+    stop()
+  },
   icons,
   notice,
   save: (list, scale, preserve) => {
