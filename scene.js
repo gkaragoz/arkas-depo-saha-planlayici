@@ -325,7 +325,7 @@ export function pavement(points, t, g, k, anchor, posts, targets, mask) {
   refresh()
 }
 let nodes = []
-export function editVertices(points, begin) {
+export function editVertices(points, begin, selected) {
   if (!points || nodes.length !== points.length) {
     nodes.forEach((n) => n.button.remove())
     nodes = []
@@ -339,12 +339,60 @@ export function editVertices(points, begin) {
       button.textContent = i + 1
       button.setAttribute('aria-label', 'Köşe ' + (i + 1))
       button.onpointerdown = (e) => begin(e, i)
+      button.onclick = (e) => {
+        if (e.detail === 0) begin(null, i)
+      }
       canvas.parentElement.append(button)
       node = nodes[i] = { button }
     }
     node.point = new T.Vector3(x * land.scale.x, 0.32, z * land.scale.x)
+    node.button.setAttribute('aria-pressed', i === selected)
   })
   refresh()
+}
+// Screen-space tolerance stays constant across zoom levels. Project the
+// closest pixel back onto the yard plane before splitting a perspective edge.
+export function vertexTarget(e, points) {
+  const r = canvas.getBoundingClientRect()
+  const projected = nodes.map(({ point }) => {
+    const p = point.clone().project(cam)
+    return {
+      x: ((1 + p.x) * r.width) / 2,
+      y: ((1 - p.y) * r.height) / 2,
+      visible: Math.abs(p.z) <= 1,
+    }
+  })
+  const x = e.clientX - r.left,
+    y = e.clientY - r.top
+  if (projected.some((p) => p.visible && Math.hypot(x - p.x, y - p.y) < 15))
+    return
+  let best,
+    limit = e.pointerType === 'touch' ? 18 : 13
+  projected.forEach((a, i) => {
+    const j = (i + 1) % projected.length,
+      b = projected[j]
+    if (!a.visible || !b.visible) return
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    const t = ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)
+    if (!(t > 0 && t < 1)) return
+    const left = a.x + t * dx,
+      top = a.y + t * dy
+    const distance = Math.hypot(x - left, y - top)
+    if (distance > limit) return
+    const p = floorPoint({ clientX: r.left + left, clientY: r.top + top }, 0.32)
+    if (!p) return
+    const [u, v] = points[i],
+      X = points[j][0] - u,
+      Z = points[j][1] - v
+    const f =
+      ((p.x / land.scale.x - u) * X + (p.z / land.scale.x - v) * Z) /
+      (X * X + Z * Z)
+    if (Math.min(f, 1 - f) * Math.hypot(X, Z) < 0.5) return
+    best = { index: i + 1, point: [u + f * X, v + f * Z], left, top }
+    limit = distance
+  })
+  return best
 }
 function positionVertices() {
   for (const { point, button } of nodes) {

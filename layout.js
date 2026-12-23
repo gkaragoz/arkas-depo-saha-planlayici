@@ -175,16 +175,26 @@ function crosses(a, b, c, d) {
 export function validBounds(points, reference = striped) {
   if (
     !Array.isArray(points) ||
-    points.length !== reference.length ||
+    points.length < 3 ||
     !points.every(
-      (p, i) =>
+      (p) =>
         Array.isArray(p) &&
         p.length === 2 &&
         p.every(Number.isFinite) &&
         (inside(p[0], p[1], outline) ||
-          (p[0] === reference[i][0] && p[1] === reference[i][1])),
+          // Some surveyed stage edges extend slightly beyond the main outline.
+          // Splitting an existing edge must not depend on its vertex indices.
+          reference.some((a, i) => {
+            const b = reference[(i + 1) % reference.length]
+            return (
+              Math.abs(cross(a, b, p)) < 1e-6 &&
+              (p[0] - a[0]) * (p[0] - b[0]) + (p[1] - a[1]) * (p[1] - b[1]) <= 0
+            )
+          })),
     )
   )
+    return false
+  if (!points.some((p) => Math.abs(cross(points[0], points[1], p)) > 1e-6))
     return false
   return points.every((a, i) => {
     const b = points[(i + 1) % points.length]

@@ -2,6 +2,8 @@
 
 [Planlayıcıyı aç](https://gkaragoz.github.io/arkas-depo-saha-planlayici/)
 
+**Sınır** modunda iki köşe arasındaki çizgiye gelin ve yeşil **+ Ekle** işaretine tıklayın. Seçili köşeyi sürükleyebilir, **Sil** veya **Del** ile kaldırabilirsiniz. En az üç köşe kalmalıdır. Ctrl+Z son değişikliği geri alır.
+
 **Sınır** aracında iç alanı veya dört etaptan birini seçip numaralı köşeleri sürükleyin. İç sınır mevcut konteynerleri dışarıda bırakamaz. Etaplar ayrı ölçümlerdir. Konteyner panelindeki **Tüm saha** listesinden bir etap seçerek ızgarayı o etapla sınırlayabilirsiniz. Zemin çizgileri konteyner ölçüsünü, yönü ve ara boşluğu izler.
 
 **Yol** aracında genişliği belirleyin, **Yol çiz** seçeneğine basın ve haritada güzergâhı tıklayın. Her bölüm ayrı kaydedilir. Esc ile bitirin. Yol üzerinde konteyner veya ofis yerleştirilemez. Araç rotaları yollara kilitli değildir. **Ofis** aracı, üç ölçüsünü değiştirebildiğiniz bir konteyner ofis yerleştirir.

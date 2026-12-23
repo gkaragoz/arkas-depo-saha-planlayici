@@ -126,7 +126,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 3
+const revision = 4
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -259,7 +259,9 @@ function restore(a, b) {
   if (!a.length) return
   b.push(state())
   const previousScale = k
+  const keepEditor = editingBounds
   reset()
+  editingBounds = keepEditor
   apply(a.pop())
   if (k !== previousScale) v.home(k)
 }
@@ -396,6 +398,7 @@ function groupDestination(e, show) {
 }
 function reset() {
   editingBounds = false
+  selectedVertex = null
   lastRun = null
   lighting = false
   post = null
@@ -452,6 +455,7 @@ function commitBoundary(next) {
   else commit(B, k, sample, true, posts, bounds, revisedStages(next))
 }
 el('shapeSelect').onchange = (e) => {
+  selectedVertex = null
   stageIndex = +e.target.value
   update()
 }
@@ -518,11 +522,56 @@ function boundaryIssue(poly) {
   const blocked = B.find((b) => !b.y && !fits(b, p, []))
   return blocked ? 'Konteyner #' + blocked.id + ' sınır dışında kalıyor.' : ''
 }
+let selectedVertex = null,
+  insertion
+const addVertex = el('insertVertex')
+function hideInsertion() {
+  insertion = null
+  addVertex.hidden = true
+}
+v.controls.addEventListener('change', hideInsertion)
+function hoverEdge(e) {
+  if (!editingBounds || vertexDrag || e.buttons) return hideInsertion()
+  insertion = v.vertexTarget(e, editShape())
+  if (!insertion) return hideInsertion()
+  addVertex.style.left = insertion.left + 'px'
+  addVertex.style.top = insertion.top + 'px'
+  addVertex.hidden = false
+}
+function addCorner(target) {
+  if (!editingBounds || !target || vertexDrag) return
+  const next = editShape().slice()
+  next.splice(target.index, 0, target.point)
+  const issue = boundaryIssue(next)
+  if (issue) return notice(issue)
+  selectedVertex = target.index
+  commitBoundary(next)
+}
+addVertex.onclick = () => addCorner(insertion)
+addVertex.onpointermove = (e) => {
+  if (e.target.tagName !== 'B' && !e.buttons) hoverEdge(e)
+}
+addVertex.onpointerleave = (e) => {
+  if (e.relatedTarget !== v.canvas) hideInsertion()
+}
+function deleteCorner() {
+  if (selectedVertex === null || !editingBounds || vertexDrag) return
+  const next = editShape().filter((_, i) => i !== selectedVertex)
+  if (next.length < 3) return notice('Sınırda en az üç köşe kalmalı.')
+  const issue = boundaryIssue(next)
+  if (issue) return notice(issue)
+  selectedVertex = null
+  commitBoundary(next)
+}
+click('deleteVertex', deleteCorner)
 function displayVertices(poly) {
   el('usable').textContent = fmt(Math.abs(metrics(poly)[0]) * k * k) + ' m²'
-  v.editVertices(poly, beginVertex)
+  el('deleteVertex').hidden = selectedVertex === null
+  el('deleteVertex').textContent = 'Köşe ' + (selectedVertex + 1) + ' · Sil'
+  v.editVertices(poly, beginVertex, selectedVertex)
 }
 function renderBounds() {
+  hideInsertion()
   document.body.classList.toggle('editingBounds', editingBounds)
   el('boundaryBar').hidden = !editingBounds
   el('bounds').classList.toggle('chosen', editingBounds)
@@ -536,7 +585,11 @@ function renderBounds() {
   else v.editVertices()
 }
 function beginVertex(e, i) {
-  if (e.button || vertexDrag) return
+  if (e?.button || vertexDrag) return
+  hideInsertion()
+  selectedVertex = i
+  displayVertices(editShape())
+  if (!e) return
   const start = v.floorPoint(e, 0.32)
   if (!start) return
   e.preventDefault()
@@ -546,6 +599,11 @@ function beginVertex(e, i) {
   vertexDrag = { button, id: e.pointerId }
   function move(ev) {
     if (ev.pointerId !== e.pointerId || !vertexDrag) return
+    if (
+      !vertexDrag.next &&
+      Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3
+    )
+      return
     const pos = v.floorPoint(ev, 0.32)
     if (!pos) return
     const shape = editShape()
@@ -614,13 +672,14 @@ click('bounds', () => {
   camera(false)
   v.home(k, true)
   update()
-  notice('Numaralı köşeleri sürükleyin · Esc ile çıkın')
+  notice('Çizgiye gelerek köşe ekleyin · Köşeyi seçip Del ile silin')
 })
 click('exitBounds', stop)
 click('originalBounds', () => {
   const original = regions[stageIndex] ?? striped
   const issue = boundaryIssue(original)
   if (issue) return notice(issue)
+  selectedVertex = null
   commitBoundary(original)
 })
 function update() {
@@ -1646,7 +1705,7 @@ window.addEventListener('blur', () => {
   }
 })
 v.canvas.addEventListener('pointermove', (e) => {
-  if (editingBounds) return
+  if (editingBounds) return hoverEdge(e)
   if (studio.active()) return
   if (lighting) {
     if (e.buttons) {
@@ -1710,7 +1769,13 @@ v.canvas.addEventListener('pointermove', (e) => {
     else el('cursorNote').hidden = true
   }
 })
-v.canvas.addEventListener('pointerleave', () => {
+v.canvas.addEventListener('pointerleave', (e) => {
+  if (
+    !addVertex.contains(
+      e.relatedTarget instanceof Node ? e.relatedTarget : null,
+    )
+  )
+    hideInsertion()
   v.previewPost()
   el('cursorNote').hidden = true
   lastPointer = null
@@ -1720,15 +1785,19 @@ v.canvas.addEventListener('pointerleave', () => {
   v.refresh()
 })
 v.canvas.addEventListener('pointerup', (e) => {
-  if (editingBounds) {
-    down = null
-    return
-  }
   const start = down
   down = null
   if (!start || start.pointerId !== e.pointerId) return
   const moved =
     Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 5
+  if (editingBounds) {
+    if (moved || e.button) return
+    const target = v.vertexTarget(e, editShape())
+    if (target) return addCorner(target)
+    selectedVertex = null
+    displayVertices(editShape())
+    return
+  }
   if (studio.active()) {
     if (!e.button && !moved) studio.pickPoint(e)
     return
@@ -1811,7 +1880,19 @@ window.addEventListener('keydown', (e) => {
     e.target.matches('input,textarea,[contenteditable=true]')
   )
     return
-  if ((e.ctrlKey || e.metaKey) && !drag && !direct && !lighting && !e.altKey) {
+  if (editingBounds && e.key === 'Delete') {
+    e.preventDefault()
+    if (!e.repeat) deleteCorner()
+    return
+  }
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !drag &&
+    !direct &&
+    !lighting &&
+    !editingBounds &&
+    !e.altKey
+  ) {
     const key = e.key.toLowerCase()
     if (key === 'c' && selected && !mode) {
       e.preventDefault()

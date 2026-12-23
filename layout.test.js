@@ -5,6 +5,25 @@ import { metrics, zones, regions, perimeters } from './survey.js'
 import { defaultPosts, poleIssue, validPosts, yard } from './layout.js'
 import { validBounds, footprint, intersects } from './layout.js'
 import { copyLane } from './copy.js'
+test('Splitting any surveyed edge preserves area and a boundary needs three corners', () => {
+  for (const poly of [striped, ...regions]) {
+    poly.forEach((a, i) => {
+      const b = poly[(i + 1) % poly.length]
+      const next = poly.slice()
+      next.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+      assert(validBounds(next, poly))
+      assert(Math.abs(metrics(poly)[0] - metrics(next)[0]) < 1e-7)
+    })
+  }
+  assert(!validBounds(striped.slice(0, 2)))
+  assert(
+    !validBounds([
+      [10, 12],
+      [20, 12],
+      [30, 12],
+    ]),
+  )
+})
 test('Moving the first corner keeps calibrated obstacles and blocks crossed outlines', () => {
   const poly = striped.map((a) => a.slice())
   poly[0] = [11, 9]

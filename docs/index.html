@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-M3Cd4neE.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Ls7L8jRm.css">
+    <script type="module" crossorigin src="./assets/index-CtEcmxM3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bge32dvj.css">
   </head>
   <body>
     <header>
@@ -72,6 +72,9 @@
       <section class="card" id="timeline" hidden></section>
       <div id="vehicleTag" hidden></div>
       <div id="selectionTag" hidden></div>
+      <button id="insertVertex" hidden aria-label="Köşe ekle">
+        <span>+</span><b>Ekle</b>
+      </button>
       <div id="boundaryBar" class="card" hidden>
         <select id="shapeSelect" aria-label="Düzenlenecek sınır">
           <option value="-1">İç alan</option>
@@ -81,6 +84,11 @@
           <option value="3">4. Etap</option>
         </select>
         <b id="usable"></b>
+        <button
+          id="deleteVertex"
+          hidden
+          title="Seçili köşeyi sil (Del)"
+        ></button>
         <button id="originalBounds">İlk sınıra dön</button>
         <button id="exitBounds" class="primary">Bitir</button>
       </div>
