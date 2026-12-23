@@ -12,6 +12,8 @@
 
 **Çit** ile yüksekliği belirleyin, **Tel çit çiz** düğmesine basın ve köşeleri seçin. Yol üzerinde çizim yapılabilir. Otomatik yakalama saha, etap ve alan kenarları ile çit uçlarında çalışır. Alt ile serbest çizin. Esc ile bitirin. Parçaları ayrı seçip taşıyabilir ve silebilirsiniz.
 
+Sahnede aynı etiketli, kenarları en fazla 2,55 m aralıklı komşu konteynerler tek grup olarak gösterilir. Etiket grubun dıştan dışa orta noktasına yerleşir. Uzak gruplar aynı ismi taşısa da ayrı gösterilir. **Objeler** düğmesiyle nesneleri ve etiketlerini birlikte gizleyebilirsiniz.
+
 **Etiketler** için nesneyi veya kayıtlı alanı seçin. Metni yazıp Kaydet düğmesine basın. Etiketi kaldırmak için boş kaydedin. Konteyner ve istifler için mevcut etiket penceresini kullanın.
 
 **Cetvel** aracını sol menüden açın. Başlangıca ve ardından her köşeye tıklayın. Kenara yakalamayı geçici kapatmak için Alt tuşunu basılı tutun. **Bitir** veya Enter ile zinciri tamamlayın. **Yeni ölçü** ayrı bir zincir başlatır. Zinciri seçip etiket kaydederseniz tüm parçaları adlandırırsınız. Tek bir parçayı seçerek etiketini ayrı da değiştirebilirsiniz. **Devam** son uçtan uzatır. Her parça otomatik kaydedilir. Haritadaki değeri seçip Del ile veya listeden tek parçayı ya da zinciri silebilirsiniz. Ortadan silinen parça zinciri böler. **Gizle** yalnızca ekrandaki ölçüleri gizler. PDF ve JSON kayıtları ölçüleri içerir. Ölçüler zemindeki sabit noktalara aittir, nesneler taşındığında onları takip etmez.

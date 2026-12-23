@@ -1190,9 +1190,32 @@ aside.editing #art {
 .planning #tools #lights {
   display: none;
 }
+#postPanel > *,
+#postActions > *,
+#sizes label,
+#equipment > * {
+  min-width: 0;
+}
 #postPanel:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 16px;
+}
+#postList {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#postLabel {
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  max-height: 12em;
+  white-space: pre-wrap;
+}
+#postLabelSave {
+  flex: none;
 }
 #postPanel select {
   font: inherit;
@@ -1224,6 +1247,7 @@ aside.editing #art {
   margin: 8px 0;
 }
 .postLabels input,
+.postLabels textarea,
 #fenceHeight {
   min-width: 0;
   flex: 1;
@@ -1275,6 +1299,25 @@ aside.editing #art {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+@media (max-width: 380px) {
+  #bridgeOptions:not([hidden]) {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  #postPanel #bridgeAngle {
+    width: 55px;
+    margin-left: 2px;
+  }
+  #postPanel .actions button {
+    padding: 0 4px;
+  }
+  #postPanel #sizes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #postPanel #sizes label {
+    align-self: end;
+  }
 }
 #bridgeOptions button {
   padding: 5px;
@@ -1532,6 +1575,34 @@ header button,
   background: #243655;
   color: white;
   box-shadow: 0 2px 5px #22334945;
+}
+#sceneLabels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#sceneLabels .named::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: var(--edge);
+  height: var(--stem);
+  width: 1px;
+  background: #243655;
+  box-shadow: 0 0 1px white;
+}
+#sceneLabels .cargoLabel {
+  background: #174786;
+}
+#sceneLabels .named {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  font-size: 11px;
+  padding: 4px 8px;
+  width: max-content;
 }
 .lampBadge.named {
   max-width: 230px;

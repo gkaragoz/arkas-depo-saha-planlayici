@@ -1231,6 +1231,7 @@ function renderLights() {
   )
   el('postList').setAttribute('aria-label', label + ' seç')
   el('postList').value = post?.[3] ?? ''
+  el('postList').title = el('postList').selectedOptions[0]?.text || ''
   el('postLabel').value = postLabels[post?.[3]] || ''
   el('fenceRow').hidden = tool !== 'fences' || postMode === 'move'
   el('postActions').hidden = !post || !!postMode
@@ -1527,7 +1528,9 @@ click('postFocus', () =>
 )
 function savePostLabel() {
   if (!post || postMode) return
-  const label = el('postLabel').value.trim()
+  const label = el('postLabel')
+    .value.replace(/[\r\n]+/g, ' ')
+    .trim()
   commit(B, k, sample, true, posts, bounds, stages, measures, areas, {
     ...postLabels,
     [post[3]]: label,

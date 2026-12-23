@@ -1,3 +1,4 @@
+import { createLabels } from './scene-labels.js'
 import { addFence } from './fence.js'
 import { drawBuilding } from './building.js'
 import { traffic } from './traffic.js'
@@ -21,6 +22,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 export const canvas = renderer.domElement
 document.querySelector('main').prepend(canvas)
+const sceneLabels = createLabels(canvas)
 export const scene = new T.Scene()
 const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 4500)
 const perspective = new T.PerspectiveCamera(42, 1, 0.15, 5500)
@@ -523,8 +525,7 @@ for (let i = 0; i < 12; i++) {
 }
 const lamps = new T.Group()
 land.add(lamps)
-let lampList = [],
-  badges = []
+let lampList = []
 function rotatedParts(x, z, a = 0) {
   if (!a) return box
   const c = Math.cos(a),
@@ -543,8 +544,7 @@ function rotatedParts(x, z, a = 0) {
 }
 export function drawPosts(posts, selected, editing, labels = {}) {
   clear(lamps)
-  badges.forEach((b) => b.remove())
-  badges = []
+  const badges = []
   lampList = posts
   for (const post of posts) {
     const [x, z, h, id] = post
@@ -728,10 +728,9 @@ export function drawPosts(posts, selected, editing, labels = {}) {
       box(x, h + 0.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
       box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
     }
-    if (editing) {
-      const badge = document.createElement('span')
-      badge.textContent =
-        ({
+    if (editing || labels[id]) {
+      const prefix =
+        {
           fence: 'Ç',
           building: 'B',
           bridge: 'T',
@@ -739,16 +738,20 @@ export function drawPosts(posts, selected, editing, labels = {}) {
           road: 'Y',
           small: '⚡',
           large: '⚡',
-        }[post[4]] || '') + id
-      badge.className = 'lampBadge' + (active ? ' active' : '')
-      if (labels[id]) {
-        badge.textContent = labels[id]
-        badge.classList.add('named')
-      }
-      canvas.parentElement.append(badge)
-      badges.push(badge)
+        }[post[4]] || ''
+      badges.push({
+        text: labels[id] || prefix + id,
+        active,
+        code: !labels[id],
+        x: x * land.scale.x,
+        z: z * land.scale.x,
+        y: h + 0.3,
+      })
     }
   }
+  sceneLabels.setEquipment(
+    badges.sort((a, b) => Number(a.code) - Number(b.code)),
+  )
   flush(lamps)
   refresh()
 }
@@ -896,6 +899,7 @@ let pick = [],
 export function draw(B, k, id, unavailable) {
   renderer.shadowMap.needsUpdate = true
   land.scale.set(k, 1, k)
+  sceneLabels.setCargo(B)
   clear(cargo)
   pick = []
   for (let r of [false, true]) {
@@ -1277,12 +1281,11 @@ function frame(now = 0) {
   for (const fn of viewListeners) fn(cam)
   if (handleBox) positionHandles()
   if (nodes.length) positionVertices()
-  badges.forEach((badge, i) => {
-    const p = lampPoint(lampList[i])
-    badge.hidden = Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1
-    badge.style.left = (1 + p.x) * 50 + '%'
-    badge.style.top = (1 - p.y) * 50 + '%'
-  })
+  sceneLabels.position(
+    cam,
+    ({ x, y, z }) => new T.Vector3(x, y, z).project(cam),
+    cargo.visible,
+  )
   stageLabels.forEach(({ label }, i) => {
     label.hidden = !areas.visible
     if (label.hidden) return
