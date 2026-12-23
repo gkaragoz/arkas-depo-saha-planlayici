@@ -1,4 +1,4 @@
-import { yard, fits, outline, poles, colors } from './layout.js'
+import { yard, fits } from './layout.js'
 import { stacks } from './group.js'
 export function conflict(a, b, gx = 0, gz = gx) {
   return (
@@ -7,28 +7,6 @@ export function conflict(a, b, gx = 0, gz = gx) {
   )
 }
 const key = (b) => [b.x.toFixed(5), b.z.toFixed(5)].join(':')
-export function block(o, x, z, existing, k) {
-  const { rows, cols, levels, t, gx, gz } = o
-  const list = [],
-    p = yard(k),
-    fixed = existing.filter((b) => !b.y)
-  const width = cols * t.w + (cols - 1) * gx,
-    depth = rows * t.d + (rows - 1) * gz
-  let ok = true
-  for (let i = 0; i < cols; i++)
-    for (let j = 0; j < rows; j++) {
-      const b = {
-        ...t,
-        x: x - width / 2 + t.w / 2 + i * (t.w + gx),
-        z: z - depth / 2 + t.d / 2 + j * (t.d + gz),
-        y: 0,
-        lot: o.lot,
-      }
-      if (!fits(b, p) || fixed.some((a) => conflict(a, b, gx, gz))) ok = false
-      for (let l = 0; l < levels; l++) list.push({ ...b, y: l * t.h })
-    }
-  return { list, ok, width, depth }
-}
 // Preserve missing bays and separate lots when changing the spacings.
 export function respace(B, selected, gx, gz, k) {
   const set = new Set(stacks(B, selected)),

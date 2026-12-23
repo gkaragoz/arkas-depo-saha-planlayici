@@ -1,6 +1,5 @@
-import { yard, fits, outline, poles } from './layout.js'
-import { conflict, rng } from './planning.js'
-import { regions } from './survey.js'
+import { outline, poles } from './layout.js'
+import { conflict } from './planning.js'
 
 function inside(x, z, p) {
   let c = false
@@ -115,82 +114,6 @@ export function network(o, fixed, k) {
     return reachable
   }
 }
-export function optimise(o, fixed, k) {
-  const rand = rng(o.seed),
-    p = yard(k),
-    vertical = o.t.w < o.t.d
-  const fixedGround = fixed.filter((b) => !b.y)
-  const solve = network(o, fixed, k)
-  const long = vertical ? o.t.d : o.t.w,
-    short = vertical ? o.t.w : o.t.d
-  const pitch = long + (vertical ? o.gz : o.gx)
-  const offset = o.lane / 2 + short / 2 + 0.65
-  const period = Math.ceil(2 * offset + short + (vertical ? o.gx : o.gz))
-  const want = Math.ceil(o.total / o.levels)
-  let best = [],
-    score = -Infinity
-  for (let run = 0; run < 16; run++) {
-    const bays = []
-    const phase = Math.floor(rand() * period)
-    const connectors = vertical ? [35, 102, 157] : [149, 251]
-    const shift = Math.floor((rand() - 0.5) * 16)
-    for (let v = phase; v < (vertical ? 333 : 194) * k; v += period) {
-      const start = rand() * pitch
-      for (let u = start; u < (vertical ? 194 : 333) * k; u += pitch) {
-        // Reserve continuous cross aisles for the loaded vehicle.
-        if (connectors.some((x) => Math.abs(u - x * k - shift) < long + 1.95))
-          continue
-        for (const s of [-1, 1]) {
-          const x = vertical ? v + s * offset : u,
-            z = vertical ? u : v + s * offset
-          const b = {
-            ...o.t,
-            x,
-            z,
-            y: 0,
-            dock: vertical ? [v, Math.round(u)] : [Math.round(u), v],
-            lot: o.lot + '-' + v + '-' + s,
-          }
-          if (
-            !fits(b, p) ||
-            fixedGround.some((a) => conflict(b, a, o.gx, o.gz))
-          )
-            continue
-          const region = regions.findIndex((poly) =>
-            [-0.5, 0.5].every((s) =>
-              [-0.5, 0.5].every((t) =>
-                inside((x + s * b.w) / k, (z + t * b.d) / k, poly),
-              ),
-            ),
-          )
-          if (region < 0 || !o.zones.includes(region)) continue
-          b.region = region
-          bays.push(b)
-        }
-      }
-    }
-    const avail = solve(bays).sort((a, b) => a.length - b.length)
-    const chosen = avail.slice(0, want)
-    const value =
-      chosen.length * 1e6 - chosen.reduce((sum, b) => sum + b.length, 0)
-    if (value > score) {
-      score = value
-      best = chosen
-    }
-  }
-  const list = []
-  for (const b of best) {
-    for (let l = 0; l < o.levels && list.length < o.total; l++) {
-      list.push({
-        ...b,
-        y: b.h * l,
-        color: ['#2864ec', '#13a995', '#8053dd', '#fb8236'][b.region],
-      })
-    }
-  }
-  return list
-}
-
 // Rebuild routes after edits or import. A stack with no accessible side
 // remains on the ground throughout playback and blocks other routes.
 export function accessible(list, k) {

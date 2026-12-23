@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-Cmm-vYJi.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Cd7ZwdPo.css">
+    <script type="module" crossorigin src="./assets/index-Dl99zJsr.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Ctq-Hu1g.css">
   </head>
   <body>
     <header>
@@ -26,17 +26,10 @@
       </button>
       <div class="spacer"></div>
       <div id="tools">
-        <button id="bulk" title="Toplu yerleştir">
-          <i data-lucide="grid-2x2"></i><span>Toplu diz</span>
-        </button>
-        <button id="smart" title="Akıllı dizim">
-          <i data-lucide="sparkles"></i><span>Akıllı diz</span>
-        </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
         </button>
       </div>
-      <div class="spacer"></div>
       <span id="saved"><i data-lucide="cloud-check"></i>Yerel kayıt</span>
       <div class="divider"></div>
       <button id="undo" title="Geri al (Ctrl+Z)">
@@ -56,6 +49,7 @@
       <section class="card" id="studio" hidden></section>
       <section class="card" id="timeline" hidden></section>
       <div id="vehicleTag" hidden></div>
+      <div id="selectionTag" hidden></div>
       <section id="stats">
         <div>
           <em><i data-lucide="container"></i></em>
@@ -164,9 +158,14 @@
             <label for="gap">Ara boşluk</label>
             <div class="step">
               <button id="less">−</button
-              ><input type="number" step=".1" id="gap" value="0.5" /><span
-                >m</span
-              ><button id="more">+</button>
+              ><input
+                type="number"
+                step=".1"
+                id="gap"
+                value="0.5"
+                min="0"
+                max="50"
+              /><span>m</span><button id="more">+</button>
             </div>
           </div>
           <div class="row snap">
@@ -178,8 +177,14 @@
               title="Izgaraya hizala"
             ></button>
           </div>
-          <button class="primary full" id="place"></button>
-          <button class="full" id="spacing">Mevcut aralıkları düzenle</button>
+          <div id="editMessage" role="status" hidden></div>
+          <div class="editButtons">
+            <button id="rotatePreview" hidden title="90° döndür (R)">
+              <i data-lucide="rotate-ccw"></i>90°
+            </button>
+            <button class="primary full" id="place"></button>
+          </div>
+          <div id="contextHelp"></div>
         </div>
       </aside>
       <div id="hint" class="card"></div>
@@ -194,6 +199,7 @@
         <div id="scale"></div>
         <button id="estimate">Harita ölçümü</button>
       </footer>
+      <div id="cursorNote" hidden></div>
       <div id="marquee" hidden></div>
       <div id="legend" hidden></div>
       <div id="notice"></div>

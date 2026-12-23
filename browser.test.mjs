@@ -25,20 +25,13 @@ try {
     if ((await state()).B.length) break
   }
   assert.equal((await state()).B.length, 1)
-  console.log('placed', await state())
-  await click('place')
-  for (let y = 416; y < 440; y += 2) {
-    await page.mouse.click(540, y)
-    if (await page.locator('#stack').count()) break
-  }
+  assert.equal(await page.textContent('aside h2'), 'Konteyner #1')
+  await page.screenshot({ path: 'selected.jpg' })
   await click('stack')
   assert.equal((await state()).B[1].y, 2.591)
   await click('place')
   await wait()
-  for (let y = 485; y < 510; y += 2) {
-    await page.mouse.click(665, y)
-    if ((await state()).B[1].y === 0) break
-  }
+  await page.mouse.click(665, 485)
   assert.equal((await state()).B[1].y, 0)
   await click('undo')
   assert.equal((await state()).B[1].y, 2.591)

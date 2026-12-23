@@ -61,6 +61,13 @@ export function locate(tag, pos) {
   locator = { tag, pos }
   refresh()
 }
+export function tagSelection(b) {
+  const tag = document.getElementById('selectionTag')
+  tag.hidden = !b
+  if (!b) return
+  tag.textContent = '#' + b.id
+  locate(tag, new T.Vector3(b.x, b.y + b.h - 5.6, b.z))
+}
 export function walkView(k) {
   controls.target.set(116 * k, 1.1, 105 * k)
   cam.position.copy(controls.target).add(new T.Vector3(8, 7, 18))
@@ -577,10 +584,31 @@ const ghost = new T.Mesh(
   cube,
   new T.MeshBasicMaterial({ color: 0x04c793, transparent: true, opacity: 0.7 }),
 )
-scene.add(ghost)
-export function preview(b) {
+const edgeGeom = new T.EdgesGeometry(cube)
+const outlineMesh = new T.LineSegments(
+  edgeGeom,
+  new T.LineBasicMaterial({ color: 0x008361 }),
+)
+ghost.add(outlineMesh)
+const original = new T.LineSegments(
+  edgeGeom,
+  new T.LineDashedMaterial({ color: 0x1b4bdd, dashSize: 0.16, gapSize: 0.08 }),
+)
+original.computeLineDistances()
+scene.add(ghost, original)
+export function origin(b) {
+  original.visible = !!b
+  if (b) {
+    original.scale.set(b.w, b.h, b.d)
+    original.position.set(b.x, 0.3 + b.y + b.h / 2, b.z)
+  }
+}
+origin()
+export function preview(b, ok = true) {
   ghost.visible = !!b
   if (b) {
+    ghost.material.color.set(ok ? 0x04c793 : 0xff394e)
+    outlineMesh.material.color.set(ok ? 0x008361 : 0xbd1535)
     ghost.scale.set(b.w, b.h, b.d)
     ghost.position.set(b.x, 0.3 + b.y + b.h / 2, b.z)
   }
@@ -713,7 +741,7 @@ function frame(now = 0) {
   }
 }
 frame()
-export function floorPoint(e) {
+export function floorPoint(e, height = 0.3) {
   const r = canvas.getBoundingClientRect()
   ray.setFromCamera(
     {
@@ -723,7 +751,7 @@ export function floorPoint(e) {
     cam,
   )
   return ray.ray.intersectPlane(
-    new T.Plane(new T.Vector3(0, 1, 0), -0.3),
+    new T.Plane(new T.Vector3(0, 1, 0), -height),
     new T.Vector3(),
   )
 }

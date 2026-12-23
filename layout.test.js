@@ -73,3 +73,33 @@ test('Whole-stack millimetre shifts, collision and rotation', () => {
   assert.equal(transform(B, group, 1, 0, 0, true)[0].d, t.w)
   assert.equal(transform(B, B, 1, 500, 0), undefined)
 })
+import { placement, preserveStays } from './placement.js'
+test('Snap bridges gaps while free mode preserves millimetres and rejects collisions', () => {
+  const shape = { w: 12.192, d: 2.438, h: 2.591 }
+  const a = { ...shape, x: 165, z: 120, y: 0 }
+  const option = {
+    point: { x: 165.12345, z: 121.36 },
+    shape,
+    boxes: [],
+    targets: [a],
+    snap: true,
+    gap: 0.5,
+    k: 1,
+  }
+  assert.equal(placement(option).q, a)
+  assert.equal(placement({ ...option, snap: false }).q.x, 165.123)
+  assert(!placement({ ...option, snap: false, boxes: [a] }).ok)
+  assert(!placement({ ...option, snap: false, point: { x: 370, z: 165 } }).ok)
+  const upper = { ...a, y: a.h }
+  assert.equal(placement({ ...option, support: a, targets: [upper] }).q, upper)
+  assert(!placement({ ...option, support: a }).ok)
+})
+test('Changing one box keeps the other stay dates and invalidates old paths', () => {
+  const a = { x: 70, z: 12, y: 0, arrival: 1, departure: 8, path: [[0, 1]] }
+  const b = { x: 80, z: 12, y: 0 }
+  const list = preserveStays([a, b])
+  assert.equal(list[0].departure, 8)
+  assert(!list[0].path)
+  assert.equal(list[1].departure, 7)
+  assert(a.path)
+})

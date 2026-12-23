@@ -1,4 +1,5 @@
 import { stacks, transform, overlap } from './group.js'
+import { placement, exposed, preserveStays } from './placement.js'
 import * as studio from './studio.js'
 import { respace } from './planning.js'
 import { roads } from './operations.js'
@@ -42,8 +43,6 @@ import {
   Play,
   SquareDashedMousePointer,
   RotateCcw,
-  Sparkles,
-  Shuffle,
   SkipBack,
   SkipForward,
 } from 'lucide'
@@ -89,8 +88,6 @@ const icons = () =>
       Play,
       SquareDashedMousePointer,
       RotateCcw,
-      Sparkles,
-      Shuffle,
       SkipBack,
       SkipForward,
     },
@@ -119,8 +116,15 @@ let selected,
   future = [],
   timer,
   targets = []
+let pressed,
+  direct = false,
+  hand = false,
+  draft,
+  lastPointer,
+  alt = false,
+  obstacles = []
 const dimensions = ['len', 'wid', 'hei'].map(el)
-const gap = () => Number(el('gap').value)
+const gap = () => el('gap').valueAsNumber
 const box = () => {
   let [w, d, h] = dimensions.map((i) => +i.value)
   return rot ? { w: d, d: w, h, color } : { w, d, h, color }
@@ -143,13 +147,7 @@ function apply(q) {
   update()
 }
 function commit(list, scale = k, example = false, keepPaths = false) {
-  if (!keepPaths)
-    list = list.map((b) => {
-      if (!b.path && b.arrival === undefined) return b
-      const { path, vehicle, length, dock, arrival, days, departure, ...rest } =
-        b
-      return rest
-    })
+  if (!keepPaths) list = preserveStays(list)
   history.push(state())
   if (selected) {
     const byId = new Map(list.map((b) => [b.id, b]))
@@ -163,9 +161,10 @@ function commit(list, scale = k, example = false, keepPaths = false) {
 function restore(a, b) {
   if (!a.length) return
   b.push(state())
+  const previousScale = k
   reset()
   apply(a.pop())
-  v.home(k)
+  if (k !== previousScale) v.home(k)
 }
 let picked = [],
   multi = false,
@@ -193,7 +192,9 @@ function changeGroup(moved) {
   commit(list, k, sample)
 }
 function nudge(x, z, rotate = false) {
-  const all = stacks(B, group())
+  const all = picked.length > 1 ? stacks(B, group()) : [selected]
+  if (all.length === 1 && (selected.y || above(selected, B)))
+    return notice('Tek parçayı ayırmak için üstteki konteyneri sürükleyin.')
   changeGroup(
     transform(B, all, k, (x * step) / 1000, (z * step) / 1000, rotate),
   )
@@ -213,6 +214,14 @@ function groupDestination(e, show) {
   return moved
 }
 function reset() {
+  direct = false
+  pressed = null
+  draft = null
+  hand = false
+  alt = false
+  v.controls.enabled = true
+  lastPointer = null
+  el('cursorNote').hidden = true
   picked = []
   multi = false
   v.previewGroup()
@@ -243,7 +252,7 @@ function art(b) {
 }
 function update() {
   roads([])
-  const b = selected || box(),
+  const b = draft || selected || box(),
     moving = mode === 'move',
     placing = !!mode
   const many = picked.length > 1,
@@ -253,14 +262,18 @@ function update() {
     : moving
       ? B.filter((a) => a !== selected)
       : B
+  obstacles = arr
+  el('cursorNote').hidden = true
   v.canvas.style.cursor = placing ? 'crosshair' : 'grab'
   v.draw(arr, k, new Set(group().map((a) => a.id)))
+  v.origin(moving ? selected : null)
+  v.tagSelection(!many && !placing ? selected : null)
   v.preview()
   targets =
     placing && !batch && valid(b) && gap() >= 0 && gap() <= 50
       ? slots(b, arr, gap(), k, anchor)
       : []
-  v.showSlots(snap ? targets : targets.filter((a) => a.y))
+  v.showSlots(snap && !alt ? targets : targets.filter((a) => a.y))
   v.refresh()
   el('legend').innerHTML = zones
     .map(
@@ -283,12 +296,12 @@ function update() {
   $('h2').textContent = many
     ? picked.length + ' konteyner seçili'
     : selected
-      ? 'Konteyner #' + selected.id
+      ? (moving ? 'Taşı · #' : 'Konteyner #') + selected.id
       : 'Konteyner ekle'
   el('selected').innerHTML = selected
-    ? `<p>${b.w} × ${b.d} × ${b.h} m<br>Taban kotu · ${fmt(b.y)} m</p>
- <div class="actions"><button id="stack"><i data-lucide="layers"></i>Üste ekle</button><button id="copy"><i data-lucide="copy"></i>Yanına ekle</button><button id="focus">Odakla</button><button id="delete"><i data-lucide="trash-2"></i>Sil</button></div>
- <button id="back">Seçimi bırak</button>`
+    ? `<p class="boxInfo">${fmt(b.w, 3)} × ${fmt(b.d, 3)} × ${fmt(b.h, 3)} m <b>${1 + B.filter((a) => a.x === b.x && a.z === b.z && a.y < b.y).length}. kat</b></p>
+ <div class="actions" id="boxActions"><button id="stack"><i data-lucide="layers"></i>Üste ekle</button><button id="copy"><i data-lucide="copy"></i>Kopyala</button><button id="focus"><i data-lucide="focus"></i>Odakla</button><button id="delete"><i data-lucide="trash-2"></i>Sil</button></div>
+ <button id="back"><i data-lucide="x"></i>Seçimi kaldır</button>`
     : ''
   if (selected) {
     if (many) {
@@ -299,14 +312,33 @@ function update() {
     el('selected').insertAdjacentHTML(
       'beforeend',
       `<div id="precision">
- <div class="row"><label>Adım (mm)</label><input id="step" type="number" min="1" value="${step}"><button id="turn" title="İstifi 90° döndür">90° ↻</button></div>
+ <div class="row"><label for="step">Adım (mm)</label><input id="step" type="number" min="1" value="${step}"><button id="turn" title="90° döndür (R)">90° ↻</button></div>
  <div class="row"><button id="left" title="X azalt">←</button><button id="up" title="Z azalt">↑</button><button id="down" title="Z artır">↓</button><button id="right" title="X artır">→</button></div>
- <small>X ${fmt(b.x, 3)} m · Z ${fmt(b.z, 3)} m<br>Oklar tüm istifi kaydırır. Shift ile çoklu seçim.</small></div>`,
+ <div id="coordinates"><label>X (m)<input id="posX" type="number" step=".001" value="${b.x.toFixed(3)}"></label><label>Z (m)<input id="posZ" type="number" step=".001" value="${b.z.toFixed(3)}"></label><button id="setPos" title="Konuma taşı" aria-label="Konuma taşı"><i data-lucide="check"></i></button></div></div>`,
     )
     el('step').oninput = (e) => {
       if (+e.target.value >= 1) step = Math.round(+e.target.value)
     }
     el('step').onchange = (e) => (e.target.value = step)
+    el('coordinates').hidden = many
+    click('setPos', () => {
+      const x = el('posX').valueAsNumber,
+        z = el('posZ').valueAsNumber
+      if (!Number.isFinite(x) || !Number.isFinite(z))
+        return notice('X ve Z için metre cinsinden bir değer girin.')
+      if (selected.y || above(selected, B) || mode || many) return
+      changeGroup(transform(B, [selected], k, x - selected.x, z - selected.z))
+    })
+    el('coordinates').onkeydown = (e) => {
+      if (e.key === 'Enter') el('setPos').click()
+    }
+    el('precision').hidden =
+      placing || (!many && (!!b.y || !!above(selected, B)))
+    el('boxActions').hidden = placing
+    el('back').hidden = placing
+    if (!many && above(selected, B)) {
+      el('stack').disabled = el('delete').disabled = true
+    }
     click('turn', () => nudge(0, 0, true))
     for (const [id, x, z] of [
       ['left', -1, 0],
@@ -349,18 +381,39 @@ function update() {
       (a.innerHTML = colors[i] === color ? '<i data-lucide="check"></i>' : ''),
   )
   el('multi').classList.toggle('on', multi)
+  const locked = selected && !many && above(selected, B)
+  const badInput = !valid(b) || !(gap() >= 0 && gap() <= 50)
+  el('place').disabled = !placing && badInput
+  el('place').classList.toggle('cancel', placing)
+  el('rotatePreview').hidden = !placing || batch
+  el('editMessage').hidden = !badInput
+  el('editMessage').textContent = !valid(b)
+    ? 'Her ölçü 1–50 m arasında olmalı.'
+    : 'Boşluk 0–50 m arasında olmalı.'
+  $('aside').classList.toggle('editing', !!selected)
+  el('contextHelp').textContent = locked
+    ? 'Alttaki konteyner kilitli. Önce en üsttekini taşıyın.'
+    : placing
+      ? 'R ile döndürün · Alt ile serbest taşıyın'
+      : many
+        ? 'Grup olarak taşımak için yeni konumu seçin.'
+        : selected
+          ? 'Sürükleyin veya Taşı ile hedef seçin.'
+          : 'Eklemek için sahada bir nokta seçin. Taşımak için bir konteyneri sürükleyin.'
   el('place').innerHTML =
     many && !placing
       ? '<i data-lucide="move"></i>Grubu taşı'
       : placing
-        ? '<i data-lucide="x"></i>Yerleştirmeyi bitir'
-        : selected
-          ? '<i data-lucide="move"></i>Konteyneri taşı'
-          : '<i data-lucide="plus"></i>Yerleştirmeyi başlat'
+        ? '<i data-lucide="x"></i>İptal · Esc'
+        : locked
+          ? '<i data-lucide="layers"></i>Üsttekini seç'
+          : selected
+            ? '<i data-lucide="move"></i>Konteyneri taşı'
+            : '<i data-lucide="plus"></i>Sahaya yerleştir'
   el('grid').classList.toggle('on', placing)
   el('select').classList.toggle('on', !placing && !multi)
-  el('hand').classList.remove('on')
-  v.pan(false)
+  el('hand').classList.toggle('on', hand)
+  v.pan(hand)
   el('hint').innerHTML = placing
     ? `<i data-lucide="mouse-pointer-2"></i>${snap ? targets.length + ' uygun konum' : 'Serbest yerleşim'} · ${moving ? 'Taşımak' : 'Yerleştirmek'} için tıkla <kbd>Esc</kbd>`
     : '<i data-lucide="rotate-ccw"></i>Döndür <b>Sol tuş</b><i data-lucide="move"></i>Kaydır <b>Sağ tuş</b><i data-lucide="mouse"></i>Yakınlaştır'
@@ -399,19 +452,27 @@ function blocked() {
   }
 }
 function start() {
-  if (mode) return stop()
+  if (mode) return cancel()
+  hand = false
+  multi = false
   if (picked.length > 1) {
     mode = 'batch'
     multi = false
     update()
     return
   }
-  if (selected && blocked()) return
+  if (selected && above(selected, B)) {
+    selected = exposed(selected, B)
+    picked = []
+    update()
+    return
+  }
   if (!valid(selected || box()))
     return notice('Ölçüler 1–50 m arasında olmalı.')
   if (!(gap() >= 0 && gap() <= 50))
     return notice('Boşluk 0–50 m arasında olmalı.')
   mode = selected ? 'move' : 'add'
+  if (selected) anchor = selected
   update()
   if (innerWidth <= 760) $('aside').classList.add('closed')
 }
@@ -476,12 +537,12 @@ function gapChanged() {
   if (
     !mode &&
     B.length &&
-    (sample || group().length > 1) &&
+    group().length > 1 &&
     el('gap').value !== '' &&
     gap() >= 0 &&
     gap() <= 20
   ) {
-    const target = group().length > 1 ? group() : B
+    const target = group()
     const result = respace(B, target, gap(), gap(), k)
     if (result) {
       if (selected) {
@@ -497,7 +558,7 @@ function gapChanged() {
 }
 el('gap').onchange = gapChanged
 el('gap').oninput = () => {
-  if (mode) update()
+  if (mode || group().length < 2) update()
 }
 click('snap', () => {
   snap = !snap
@@ -511,11 +572,13 @@ click('multi', () => {
   v.previewGroup()
   update()
 })
+click('rotatePreview', rotateDraft)
 click('place', start)
 click('grid', start)
 click('select', stop)
 click('hand', () => {
   stop()
+  hand = true
   v.pan(true)
   el('hand').classList.add('on')
   el('select').classList.remove('on')
@@ -632,41 +695,121 @@ el('file').onchange = async (e) => {
   }
   e.target.value = ''
 }
+function cancel() {
+  const keep = mode === 'move' ? selected : null
+  reset()
+  selected = keep
+  update()
+}
+function rotateDraft() {
+  if (mode === 'add') rot = 1 - rot
+  else if (mode === 'move') {
+    const q = draft || selected
+    draft = { ...q, w: q.d, d: q.w }
+  } else return
+  update()
+  if (lastPointer) showTarget(lastPointer)
+}
 function target(e) {
-  const b = v.hit(e, true)
-  if (b || snap) return b
-  const p = v.floorPoint(e)
-  if (!p) return
-  const a = { ...(selected || box()), x: p.x, z: p.z, y: 0 }
-  if (
-    valid(a) &&
-    gap() >= 0 &&
-    gap() <= 50 &&
-    fits(a, yard(k)) &&
-    !B.some((o) => o !== selected && overlap(a, o, gap()))
+  const b = v.hit(e, false)
+  return placement({
+    point: v.floorPoint(e),
+    shape: draft || selected || box(),
+    boxes: obstacles,
+    targets,
+    support: b,
+    snap: snap && !alt && !e.altKey,
+    gap: gap(),
+    k,
+  })
+}
+function tip(e, text, state) {
+  const note = el('cursorNote')
+  note.hidden = false
+  note.className = state
+  note.textContent = text
+  note.style.left =
+    Math.max(8, Math.min(e.clientX + 16, innerWidth - note.offsetWidth - 12)) +
+    'px'
+  note.style.top =
+    (e.clientY > innerHeight - 70 ? e.clientY - 48 : e.clientY + 20) + 'px'
+}
+function showTarget(e) {
+  lastPointer = e
+  const { ok, q, reason, label } = target(e)
+  v.preview(q, ok === true)
+  v.canvas.style.cursor = ok ? 'crosshair' : 'not-allowed'
+  tip(
+    e,
+    ok ? label + '  ·  X ' + fmt(q.x, 3) + '  Z ' + fmt(q.z, 3) + ' m' : reason,
+    ok ? 'valid' : 'invalid',
   )
-    return a
+  v.refresh()
+}
+function finish(e) {
+  const { ok, q, reason } = target(e)
+  if (!ok) {
+    if (direct) cancel()
+    notice(reason)
+    return
+  }
+  const old = selected
+  const b = { ...q, id: old?.id ?? nextId() }
+  if (old && b.y) {
+    const support = obstacles.find((a) => above(a, [b]))
+    if (
+      support &&
+      Number.isFinite(support.departure) &&
+      Number.isFinite(old.departure) &&
+      (old.departure > support.departure || old.arrival < support.arrival)
+    ) {
+      if (direct) cancel()
+      notice('Kalış süresi alttaki konteynerle uyuşmuyor.')
+      return
+    }
+  }
+  reset()
+  selected = b
+  commit(old ? B.map((a) => (a === old ? b : a)) : [...B, b])
+  notice('#' + b.id + (old ? ' taşındı' : ' eklendi') + ' · Ctrl+Z ile geri al')
 }
 let down
 v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
-    if (studio.active()) return
-    if (!mode && !e.button && (multi || e.shiftKey)) {
+    if (studio.active() || mode || e.button || hand) return
+    if (multi || e.shiftKey) {
       drag = e
-      v.controls.enabled = false
-      v.canvas.setPointerCapture(e.pointerId)
+    } else {
+      const b = v.hit(e, false)
+      if (!b) return
+      pressed = b
     }
+    v.controls.enabled = false
+    v.canvas.setPointerCapture(e.pointerId)
   },
   true,
 )
 function endDrag() {
   drag = null
+  pressed = null
   el('marquee').hidden = true
   v.controls.enabled = true
 }
-v.canvas.addEventListener('pointercancel', endDrag)
+function abortGesture() {
+  down = null
+  endDrag()
+  if (direct) cancel()
+}
+v.canvas.addEventListener('pointercancel', abortGesture)
+window.addEventListener('blur', () => {
+  abortGesture()
+  if (alt) {
+    alt = false
+    update()
+  }
+})
 v.canvas.addEventListener('pointermove', (e) => {
   if (studio.active()) return
   if (drag) {
@@ -680,39 +823,68 @@ v.canvas.addEventListener('pointermove', (e) => {
     })
     return
   }
-  if (e.buttons || !mode) return
+  if (pressed && down && !direct) {
+    if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6)
+      return
+    if (above(pressed, B)) {
+      tip(e, 'Önce üstteki konteyneri taşıyın', 'invalid')
+      return
+    }
+    if (!(gap() >= 0 && gap() <= 50)) return
+    selected = pressed
+    picked = []
+    direct = true
+    mode = 'move'
+    anchor = selected
+    update()
+  }
+  if (e.buttons && !direct) {
+    el('cursorNote').hidden = true
+    return
+  }
   if (mode === 'batch') {
     groupDestination(e, true)
     return
   }
-  const t = target(e)
-  v.preview(t)
-  v.canvas.style.cursor = t ? 'crosshair' : 'default'
-  v.refresh()
+  if (mode) {
+    showTarget(e)
+    return
+  }
+  if (!hand && !multi && e.pointerType === 'mouse') {
+    const b = v.hit(e, false)
+    v.canvas.style.cursor = b ? 'pointer' : 'grab'
+    if (b)
+      tip(
+        e,
+        '#' + b.id + ' · ' + (above(b, B) ? 'Altta · Seç' : 'Sürükle veya seç'),
+        'inspect',
+      )
+    else el('cursorNote').hidden = true
+  }
 })
 v.canvas.addEventListener('pointerleave', () => {
-  if (studio.active()) return
+  el('cursorNote').hidden = true
+  lastPointer = null
+  if (studio.active() || direct) return
   v.preview()
   v.previewGroup()
   v.refresh()
 })
 v.canvas.addEventListener('pointerup', (e) => {
+  const start = down
+  down = null
+  if (!start || start.pointerId !== e.pointerId) return
+  const moved =
+    Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 5
   if (studio.active()) {
-    if (
-      down &&
-      !e.button &&
-      Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5
-    )
-      studio.pickPoint(e)
+    if (!e.button && !moved) studio.pickPoint(e)
     return
   }
   if (drag) {
     const keep = multi
-    const rect =
-      Math.hypot(drag.clientX - e.clientX, drag.clientY - e.clientY) > 5
     const b = v.hit(e)
     const old = group()
-    const list = rect
+    const list = moved
       ? [...(e.shiftKey ? old : []), ...B.filter((a) => v.inRect(a, drag, e))]
       : !b
         ? []
@@ -721,18 +893,23 @@ v.canvas.addEventListener('pointerup', (e) => {
           : [...old, b]
     endDrag()
     selectMany(list)
-    multi = keep && !rect
+    multi = keep && !moved
     update()
     return
   }
-  if (
-    !down ||
-    e.button ||
-    Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 5
-  )
+  const hit = pressed
+  endDrag()
+  if (direct) {
+    if (document.elementFromPoint(e.clientX, e.clientY) !== v.canvas) {
+      cancel()
+      return
+    }
+    finish(e)
     return
+  }
+  if (e.button || moved || hand) return
   if (!mode) {
-    const b = v.hit(e)
+    const b = hit || v.hit(e)
     reset()
     selected = b
     if (b) $('aside').classList.remove('closed')
@@ -743,25 +920,36 @@ v.canvas.addEventListener('pointerup', (e) => {
     changeGroup(groupDestination(e, false))
     return
   }
-  const a = target(e)
-  if (!a) return notice('Bu konum uygun değil.')
-  const b = { ...a, id: selected?.id ?? nextId() }
-  if (selected) {
-    const old = selected
-    reset()
-    selected = b
-    commit(B.map((o) => (o === old ? b : o)))
-  } else {
-    anchor = b
-    commit([...B, b])
+  finish(e)
+})
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Alt' && alt) {
+    alt = false
+    if (mode) {
+      update()
+      if (lastPointer) showTarget(lastPointer)
+    }
   }
 })
+
 window.addEventListener('keydown', (e) => {
   if (studio.active()) return
   if (dialog.open || e.target.tagName === 'INPUT') return
   if (e.key === 'Escape') {
+    down = null
     endDrag()
-    stop()
+    cancel()
+    return
+  }
+  if (mode && mode !== 'batch' && e.key === 'Alt' && !alt) {
+    e.preventDefault()
+    alt = true
+    update()
+    if (lastPointer) showTarget(lastPointer)
+  }
+  if (mode && e.key.toLowerCase() === 'r' && !e.repeat) {
+    rotateDraft()
+    return
   }
   const dir = {
     ArrowLeft: [-1, 0],
@@ -774,7 +962,8 @@ window.addEventListener('keydown', (e) => {
     nudge(...dir)
   }
   if (e.key.toLowerCase() === 'r' && selected && !mode) nudge(0, 0, true)
-  if (e.key === 'Delete' && selected && picked.length < 2) el('delete').click()
+  if (!mode && e.key === 'Delete' && selected && picked.length < 2)
+    el('delete').click()
   if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key)) {
     e.preventDefault()
     el(e.key === 'y' || e.shiftKey ? 'redo' : 'undo').click()
@@ -790,7 +979,7 @@ function trafficIcon(active) {
 }
 trafficIcon(true)
 studio.setup({
-  read: () => ({ B, k, sample, t: box(), g: gap(), group: group() }),
+  read: () => ({ B, k }),
   update,
   stop,
   icons,
@@ -800,7 +989,7 @@ studio.setup({
     commit(list, scale, false, preserve)
   },
 })
-click('spacing', () => studio.open('space'))
+
 click('traffic', () => trafficIcon(v.toggleTraffic()))
 v.home(k)
 update()

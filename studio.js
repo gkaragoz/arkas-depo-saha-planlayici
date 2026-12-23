@@ -1,10 +1,8 @@
-import { stageNames } from './survey.js'
 import * as v from './scene.js'
 import { roads, animate, vehiclePosition } from './operations.js'
-import { optimise, accessible } from './routes.js'
-import { block, respace, dated, events } from './planning.js'
-import { area } from './layout.js'
-import { stacks } from './group.js'
+import { accessible } from './routes.js'
+import { dated, events } from './planning.js'
+import { area, demo as example } from './layout.js'
 import './studio.css'
 const el = (id) => document.getElementById(id)
 const pane = el('studio'),
@@ -19,8 +17,6 @@ const btn = (id, text, ico) =>
 let api,
   page = '',
   savedTraffic,
-  preview,
-  point,
   items = [],
   schedule = [],
   index = 0,
@@ -29,26 +25,16 @@ let api,
   raf = 0,
   stamp = 0,
   previousIndex = -1,
-  staticList = [],
-  seed = 42,
-  job = 0
+  seed = 42
 let fixedItems = [],
   source,
-  selection,
   lastEvent
-let previousRegions
 export function active() {
   return !!page
 }
 export function closeStudio() {
   if (!page) return
-  if (page === 'smart') {
-    v.highlightStages()
-    if (previousRegions !== el('regions').classList.contains('on'))
-      el('regions').click()
-  }
   if (page === 'story' && el('follow')?.value !== 'yard') v.home(source.k)
-  job++
   cancelAnimationFrame(raf)
   playing = false
   if (savedTraffic !== undefined) {
@@ -56,14 +42,12 @@ export function closeStudio() {
     savedTraffic = undefined
   }
   page = ''
-  preview = null
-  point = null
   pane.oninput = null
   document.body.classList.remove('planning', 'watching', 'minimized')
   pane.hidden = bar.hidden = true
   pane.innerHTML = bar.innerHTML = ''
   el('vehicleTag').hidden = true
-  for (const id of ['bulk', 'smart', 'story']) el(id).classList.remove('chosen')
+  el('story').classList.remove('chosen')
   animate()
   roads([])
   v.previewGroup()
@@ -71,7 +55,7 @@ export function closeStudio() {
 }
 export function setup(a) {
   api = a
-  for (const id of ['bulk', 'smart', 'story']) click(id, () => open(id))
+  click('story', () => open('story'))
   document.addEventListener('keydown', (e) => {
     if (!page) return
     if (e.key === 'Escape') closeStudio()
@@ -102,266 +86,17 @@ export function open(id) {
   el('notice').textContent = ''
   const ctx = api.read()
   if (Number.isSafeInteger(ctx.B.at(-1)?.seed)) seed = ctx.B.at(-1).seed
-  selection = ctx.group
   source = ctx
   api.stop()
   page = id
   pane.hidden = false
   document.body.classList.add('planning')
-  el(id === 'space' ? 'bulk' : id).classList.add('chosen')
-  if (id === 'story') {
-    story(!source.B.length)
-    return
-  }
-  if (id === 'space') {
-    spacing()
-    return
-  }
-  const smart = id === 'smart'
-  pane.innerHTML =
-    title(
-      smart ? 'Akıllı dizim' : 'Toplu yerleştir',
-      smart ? 'sparkles' : 'grid-2x2',
-    ) +
-    `<div class="studioBody">
- <div class="two"><label>Konteyner<select id="size"><option value="20">20′ DC</option><option value="40">40′ DC</option><option value="hc">40′ HC</option><option value="custom">Panel ölçüsü</option></select></label>
- <label>Yön<select id="direction"><option value="0">Yatay · 0°</option><option value="1">Dikey · 90°</option></select></label></div>
- <div class="trio">${field('rows', 'Sıra', 10, 1, 100)}${field('cols', 'Sütun', 20, 1, 100)}${field('levels', 'Kat', 3, 1, 6)}</div>
- <div class="two">${field('gx', 'Sütun arası · m', ctx.g, 0, 20, 0.001)}${field('gz', 'Sıra arası · m', ctx.g, 0, 20, 0.001)}</div>
- ${
-   smart
-     ? `<div class="sub">Yerleşim etapları</div>
- <div class="chips">${stageNames.map((n, i) => '<label><input class="region" type="checkbox" checked value="' + i + '">' + n + '</label>').join('')}</div>
- <div class="two">${field('lane', 'Koridor · m', 11, 10, 22, 0.1)}<div class="seed">${field('seed', 'Seed', seed, 1, 999999)}${btn('reroll', 'Yeni seed', 'shuffle')}</div></div>`
-     : ''
- }
- <div class="two">${field('minDay', 'En kısa kalış · gün', 3, 1, 365)}${field('maxDay', 'En uzun · gün', 14, 1, 365)}</div>
- <label class="check"><input id="replacePlan" type="checkbox" ${ctx.sample ? 'checked' : ''}>Mevcut planı değiştir (${ctx.B.length} adet)</label>
- <div class="report" id="review"></div>
- ${smart ? '<button class="full outline" id="calculate">Düzenleri karşılaştır</button>' : ''}
- <button class="primary full" id="confirmPlan" disabled>Yerleştir</button>
- <div class="note">${smart ? 'Sıra × sütun × kat hedef adedi belirler. 4. etapta giriş boş kalır. 16 düzen arasından önce kapasite, sonra kısa taşıma yolu seçilir.' : 'Blok merkezini değiştirmek için sahaya tıklayın. Araç koridoru için Akıllı diz seçeneğini kullanın.'}</div>
- <button class="full outline" id="reflow">Mevcut aralıkları düzenle</button>
- </div>`
-  head()
-  if (smart) {
-    previousRegions = el('regions').classList.contains('on')
-    if (!previousRegions) el('regions').click()
-    el('size').value = '40'
-    click('reroll', () => {
-      el('seed').value = 1 + Math.floor(Math.random() * 999999)
-      calculate()
-    })
-    click('calculate', calculate)
-  }
-  click('reflow', () => open('space'))
-  pane.oninput = () => {
-    job++
-    compute(false)
-  }
-  click('confirmPlan', () => {
-    if (!preview?.ok) return
-    const list = dated(preview.list, preview.o)
-    const all = [...staticList, ...list]
-    const k = ctx.k
-    closeStudio()
-    api.save(all, k, true)
-    api.notice(fmt(list.length) + ' konteyner yerleştirildi · Simülasyon hazır')
-  })
-  compute(false)
-}
-function settings() {
-  const smart = page === 'smart'
-  if ([...pane.querySelectorAll('input')].some((a) => !a.checkValidity()))
-    return
-  const kind = el('size').value
-  let w = kind === '20' ? 6.058 : 12.192,
-    d = 2.438,
-    h = kind === 'hc' ? 2.896 : 2.591
-  if (kind === 'custom') {
-    w = Math.max(source.t.w, source.t.d)
-    d = Math.min(source.t.w, source.t.d)
-    h = source.t.h
-  }
-  if (num('direction')) [w, d] = [d, w]
-  const rows = num('rows'),
-    cols = num('cols'),
-    levels = num('levels'),
-    total = rows * cols * levels
-  const first = staticList.reduce((s, b) => Math.max(s, b.id + 1), 1)
-  return {
-    rows,
-    cols,
-    levels,
-    total,
-    t: { w, d, h, color: source.t.color },
-    gx: num('gx'),
-    gz: num('gz'),
-    min: num('minDay'),
-    max: num('maxDay'),
-    seed: smart ? num('seed') : seed,
-    lane: smart ? num('lane') : 0,
-    zones: [...pane.querySelectorAll('.region:checked')].map((a) => +a.value),
-    first,
-    lot: 'plan-' + first,
-  }
-}
-function report(s, warning = false) {
-  el('review').classList.toggle('warn', warning)
-  el('review').innerHTML = s
-}
-function compute(calc) {
-  const smart = page === 'smart'
-  preview = null
-  staticList = el('replacePlan').checked ? [] : source.B
-  const o = settings(),
-    k = source.k
-  el('confirmPlan').disabled = true
-  el('confirmPlan').textContent = 'Yerleştir'
-  v.draw(staticList, k, new Set())
-  v.previewGroup()
-  roads([])
-  stats(staticList)
-  if (
-    !o ||
-    o.max < o.min ||
-    [o.t.w, o.t.d, o.t.h].some((n) => !(n >= 1 && n <= 50))
-  )
-    return report(
-      'Ölçüleri, gün aralığını ve sayı sınırlarını kontrol edin.',
-      true,
-    )
-  if (o.total + staticList.length > 5000)
-    return report('Tek planda en fazla 5.000 konteyner destekleniyor.', true)
-  if (smart) {
-    seed = o.seed
-    v.highlightStages(o.zones)
-    if (!o.zones.length) return report('En az bir etap seçin.', true)
-    if (
-      Math.max(o.t.w, o.t.d) < 5 ||
-      Math.min(o.t.w, o.t.d) > 2.6 ||
-      o.t.h > 3 ||
-      o.levels > 4 ||
-      Math.max(o.t.w, o.t.d) > 12.2
-    )
-      return report(
-        'Araç modeli 5–12,2 m uzunluk, en çok 2,6 m genişlik, 3 m yükseklik ve 4 kat için tanımlı.',
-        true,
-      )
-    if (!calc)
-      return report(
-        '<strong>' +
-          fmt(o.total) +
-          ' hedef</strong>Turkuaz şeritler araç için ayrılan alanı gösterecek.',
-      )
-    const list = optimise(o, staticList, k)
-    if (!list.length)
-      return report(
-        'Erişilebilir konum bulunamadı. Alanı genişletin veya mevcut planı değiştirmeyi seçin.',
-        true,
-      )
-    const avg = list.reduce((s, b) => s + b.length, 0) / list.length
-    preview = { ok: true, list, o }
-    v.draw([...staticList, ...list], k, new Set())
-    roads(list)
-    stats([...staticList, ...list])
-    report(
-      '<strong>' +
-        fmt(list.length) +
-        ' / ' +
-        fmt(o.total) +
-        ' yerleşti</strong>' +
-        '<div class="two">' +
-        stageNames
-          .map((a, i) => '<span>'+a + ' · ' + list.filter((b) => b.region === i).length+'</span>')
-          .join('') +
-        '</div>Ortalama tek yön ' +
-        fmt(avg) +
-        ' m' +
-        (list.length < o.total
-          ? '<br>' + fmt(o.total - list.length) + ' adet açıkta kalıyor.'
-          : ''),
-      list.length < o.total,
-    )
-  } else {
-    const width = o.cols * (o.t.w + o.gx) - o.gx,
-      depth = o.rows * (o.t.d + o.gz) - o.gz
-    if (!point) point = { x: 190 * k, z: 148 * k }
-    const result = block(o, point.x, point.z, staticList, k)
-    preview = { ...result, o }
-    v.previewGroup(result.list, result.ok)
-    if (result.ok) stats([...staticList, ...result.list])
-    report(
-      '<strong>' +
-        fmt(o.total) +
-        ' adet · ' +
-        fmt(width) +
-        ' × ' +
-        fmt(depth) +
-        ' m</strong>' +
-        (result.ok
-          ? 'Uygun blok · merkez X ' + fmt(point.x) + ' / Z ' + fmt(point.z)
-          : 'Sınır, direk veya konteyner çakışması. Merkezi değiştirin ya da Akıllı diz kullanın.'),
-      !result.ok,
-    )
-  }
-  el('confirmPlan').disabled = !preview.ok
-  el('confirmPlan').textContent =
-    fmt(preview.list.length) + ' konteyneri yerleştir'
-}
-function calculate() {
-  const ticket = ++job
-  report('Koridorlar ve yükleme yolları hesaplanıyor…')
-  el('confirmPlan').disabled = true
-  setTimeout(() => {
-    if (ticket === job) compute(true)
-  }, 50)
+  el('story').classList.add('chosen')
+  story(!source.B.length)
 }
 export function pickPoint(e) {
-  if (page === 'bulk') {
-    const p = v.floorPoint(e)
-    if (!p) return
-    point = {
-      x: Math.round(p.x * 1000) / 1000,
-      z: Math.round(p.z * 1000) / 1000,
-    }
-    compute(false)
-  } else if (page === 'story') {
-    const b = v.hit(e)
-    if (b) inspect(b.id)
-  }
-}
-function spacing() {
-  const { B, k, g } = source
-  pane.innerHTML =
-    title('Aralıkları düzenle', 'grid-2x2') +
-    `<div class="studioBody"><label>Uygulanacak grup<select id="scope"><option value="all">Tüm plan · ${B.length} adet</option>${selection.length ? '<option value="selection" selected>Seçili istifler</option>' : ''}</select></label>
- <div class="two">${field('gx', 'Sütun arası · m', g, 0, 20, 0.001)}${field('gz', 'Sıra arası · m', g, 0, 20, 0.001)}</div>
- <div class="report" id="review"></div>
- <button class="primary full" id="saveSpace">Aralıkları uygula</button><div class="note">Boşluklar blok bazında güncellenir. Örnek bloklar engelden kaçınmak için en fazla 8 m ötelenebilir. Değişiklik sonrası araç yollarını yenilemek için akıllı dizimi tekrarlayın.</div></div>`
-  head()
-  function refresh() {
-    const target = el('scope').value === 'all' ? B : stacks(B, selection)
-    const list =
-      target.length && el('gx').checkValidity() && el('gz').checkValidity()
-        ? respace(B, target, num('gx'), num('gz'), k)
-        : null
-    v.draw(list || B, k, new Set(target.map((a) => a.id)))
-    v.refresh()
-    report(
-      list
-        ? target.length + ' konteyner · önizleme hazır'
-        : 'Uygun düzen bulunamadı. Daha küçük bir grup veya boşluk seçin.',
-      !list,
-    )
-    el('saveSpace').disabled = !list
-    click('saveSpace', () => {
-      closeStudio()
-      api.save(list, k, false)
-    })
-  }
-  pane.oninput = refresh
-  refresh()
+  const b = v.hit(e)
+  if (b) inspect(b.id)
 }
 function stats(boxes) {
   el('count').textContent = fmt(boxes.length)
@@ -386,18 +121,16 @@ function story(demo) {
     seed,
     first: 1,
     lot: 'show',
-    t: { w: 12.192, d: 2.438, h: 2.591 },
     min: 3,
     max: 14,
-    zones: [0, 1, 2, 3],
-    gx: 0.5,
-    gz: 0.5,
-    lane: 11,
-    total: 240,
-    levels: 3,
   }
   if (demo) {
-    items = dated(optimise(options, [], source.k), options)
+    const base = example().map((b) => ({
+      ...b,
+      x: b.x * source.k,
+      z: b.z * source.k,
+    }))
+    items = dated(accessible(base, source.k), options)
   } else {
     items = accessible(original, source.k)
     if (
@@ -451,7 +184,7 @@ function story(demo) {
     animate()
     v.draw(items, source.k, new Set(), new Set(items.map((b) => b.id)))
     el('currentJob').textContent =
-      'Yükleme rotası bulunamadı. Akıllı diz ile koridor açın veya örneği izleyin.'
+      'Yükleme rotası bulunamadı. İstiflerin yanında araç geçişi için boşluk bırakın.'
     manifest()
     return
   }
