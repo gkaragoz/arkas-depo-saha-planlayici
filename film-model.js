@@ -33,7 +33,7 @@ function overlaps(a, b) {
     perimeterGap(a, b) < 1e-6
   )
 }
-export function filmPlan(data, framesPerBox = 5) {
+export function filmPlan(data, framesPerStack = 4) {
   const { B, k, posts = [], bounds = striped, stages = regions } = data
   if (
     !Array.isArray(B) ||
@@ -81,24 +81,25 @@ export function filmPlan(data, framesPerBox = 5) {
       item.tier = heights.size
     }
   }
+  const rulers = (data.measures || []).flatMap((p) =>
+    p.slice(1).map((b, i) => [p[i], b].map((a) => a.map((n) => n * k))),
+  )
   const site = m.boundaries[0].p
-  const zones = m.boundaries
-    .slice(2)
-    .map(({ p, name }, i) => ({
-      p,
-      name,
-      i,
-      stacks: [],
-      types: new Map(),
-      roads: m.equipment.filter(
-        (a) => a.type === 'road' && overlaps(p, corners(a)),
-      ),
-      edge: Infinity,
-      gap: Infinity,
-      margin: Infinity,
-      levels: 0,
-      outside: 0,
-    }))
+  const zones = m.boundaries.slice(2).map(({ p, name }, i) => ({
+    p,
+    name,
+    i,
+    stacks: [],
+    types: new Map(),
+    roads: m.equipment.filter(
+      (a) => a.type === 'road' && overlaps(p, corners(a)),
+    ),
+    edge: Infinity,
+    gap: Infinity,
+    margin: Infinity,
+    levels: 0,
+    outside: 0,
+  }))
   for (const b of m.stacks) {
     const p = corners(b)
     const dist = (z) => perimeterGap([[b.x, b.z]], z.p)
@@ -114,7 +115,10 @@ export function filmPlan(data, framesPerBox = 5) {
           Math.max(0, Math.abs(b.x - a.x) - (b.w + a.w) / 2),
           Math.max(0, Math.abs(b.z - a.z) - (b.d + a.d) / 2),
         )
-        b.gap = Math.min(gap, b.gap)
+        if (gap < b.gap) {
+          b.gap = gap
+          b.neighbor = { x: a.x, z: a.z, w: a.w, d: a.d }
+        }
       }
     zone.edge = Math.min(zone.edge, b.edge)
     zone.margin = Math.min(zone.margin, b.margin)
@@ -142,7 +146,7 @@ export function filmPlan(data, framesPerBox = 5) {
     total += frames
     return c
   }
-  chapter('Genel bakış', site, 96)
+  chapter('Genel bakış', site, 60)
   for (const z of zones) {
     // Complete each footprint from ground to roof, then advance along the same row.
     const remaining = z.stacks.slice()
@@ -160,37 +164,39 @@ export function filmPlan(data, framesPerBox = 5) {
     z.items = z.stacks.flatMap((stack) =>
       stack.items.map((item) => ({ item, stack })),
     )
-    const count = z.items.length
+    let base = 0
+    for (const stack of z.stacks) {
+      stack.offset = base
+      base += stack.items.length
+    }
+    const count = z.stacks.length
     const c = chapter(
       z.name,
       z.p,
-      count ? 60 + framesPerBox * count + 96 : 108,
+      count ? 36 + framesPerStack * count + 60 : 72,
       z,
     )
-    c.step = framesPerBox
+    c.step = framesPerStack
     boxes.push(...z.items)
   }
-  chapter('Tamamlanan saha', site, 132)
-  return { m, site, zones, boxes, chapters, total, overlapsCount }
+  chapter('Tamamlanan saha', site, 84)
+  return { m, site, rulers, zones, boxes, chapters, total, overlapsCount }
 }
 export function frameAt(film, frame) {
   const t = Math.max(0, Math.min(film.total - 1, Math.floor(frame)))
   const c = film.chapters.find((a) => t < a.end),
     z = c.zone
-  const progress = z ? (t - c.start - 60) / c.step : -1
-  const done = z
-    ? Math.max(0, Math.min(z.items.length, Math.floor(progress)))
-    : 0
-  const active =
-    z && progress >= 0 && done < z.items.length ? z.items[done] : null
-  const f = active ? (t - c.start - 60 - done * c.step) / (c.step - 1) : 0
+  const step = z ? Math.floor((t - c.start - 36) / c.step) : -1
+  const active = z?.stacks[step] ?? null
+  const done = active ? active.offset : step < 0 ? 0 : z.items.length
+  const f = active ? (t - c.start - 36 - step * c.step) / (c.step - 1) : 0
   return {
     c,
     z,
     done,
     active,
     count: c.base + done,
-    lift: active ? 10 * (1 - f) ** 2 : 0,
+    lift: active ? 7 * (1 - f) ** 2 : 0,
     t,
   }
 }

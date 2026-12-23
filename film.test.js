@@ -11,9 +11,11 @@ test('Presentation visits each ID once, respects tiers and preserves the source'
     const { active, count, lift } = frameAt(f, i)
     if (!active || lift !== 0) continue
     assert.equal(count, ids.size)
-    if (active.item.tier > 1)
-      assert.ok(ids.has(Number(active.item.base.slice(1))))
-    ids.add(active.item.id)
+    assert.deepEqual(
+      f.boxes.slice(count, count + active.items.length).map((a) => a.item),
+      active.items,
+    )
+    for (const item of active.items) ids.add(item.id)
   }
   assert.equal(ids.size, data.B.length)
   assert.equal(frameAt(f, f.total).count, data.B.length)

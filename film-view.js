@@ -1,3 +1,4 @@
+import { dimensions } from './film-dimensions.js'
 import * as T from 'three'
 import { aerial } from './imagery.js'
 import { frameAt, typeName } from './film-model.js'
@@ -30,28 +31,8 @@ function focus(f, c, t) {
     wide = fit(f.site),
     region = fit(c.p)
   if (!z) return wide
-  const trans = ease((t - c.start) / 48)
-  const result = region.map((p, i) => mix(wide[i], p, trans))
-  if (!z.items.length) return result
-  const n = Math.max(
-    0,
-    Math.min(z.items.length - 1, (t - c.start - 60) / c.step),
-  )
-  const weight = ease((t - c.start - 30) / 30) * ease((c.end - t - 54) / 42)
-  let x = 0,
-    y = 0
-  for (let j = -5; j <= 5; j++) {
-    const item = (i) =>
-      z.items[Math.max(0, Math.min(z.items.length - 1, i))].item
-    const left = item(Math.floor(n) + j),
-      right = item(Math.floor(n) + j + 1)
-    const a = { x: mix(left.x, right.x, n % 1), z: mix(left.z, right.z, n % 1) }
-    x += a.x / 11
-    y += a.z / 11
-  }
-  return result.map((p, i) =>
-    mix(p, [x, y, Math.min(region[2], 88)][i], weight),
-  )
+  const trans = ease((t - c.start) / 30)
+  return region.map((p, i) => mix(wide[i], p, trans))
 }
 export async function filmView(f, canvas) {
   const ctx = canvas.getContext('2d', { alpha: false })
@@ -133,7 +114,7 @@ export async function filmView(f, canvas) {
     cargo.setColorAt(i, new T.Color(lift ? '#ffb83d' : b.color))
   }
   f.boxes.forEach((_, i) => put(i))
-  let prior = -1
+  let prior = []
   const draw = (
     s,
     x,
@@ -175,7 +156,7 @@ export async function filmView(f, canvas) {
     const { c, z, t, active, done, count, lift } = frameAt(f, frame)
     let [x, y, width] = focus(f, c, t)
     // Ease out to the overview before moving to the next chapter.
-    const out = z ? ease((t - c.end + 40) / 40) : 0
+    const out = z ? ease((t - c.end + 24) / 24) : 0
     const overview = fit(f.site)
     x = mix(x, overview[0], out)
     y = mix(y, overview[1], out)
@@ -185,7 +166,7 @@ export async function filmView(f, canvas) {
     const pitch = mix(
       1.14,
       0.82,
-      z ? ease((t - c.start - 25) / 35) * ease((c.end - t - 54) / 42) : 0,
+      z ? ease((t - c.start) / 36) * ease((c.end - t) / 36) : 0,
     )
     cam.left = -width / 2
     cam.right = width / 2
@@ -198,10 +179,11 @@ export async function filmView(f, canvas) {
     )
     cam.lookAt(x, 2 + 4 * ease((1.14 - pitch) / 0.32), y)
     cam.updateProjectionMatrix()
-    if (prior >= 0) put(prior)
-    prior = active ? count : -1
-    if (active) put(count, lift)
-    cargo.count = count + Number(!!active)
+    for (const i of prior) put(i)
+    prior = active ? active.items.map((_, i) => count + i) : []
+    for (const i of prior) put(i, lift)
+    cargo.count = count + prior.length
+    const landed = lift === 0 ? prior.length : 0
     cargo.instanceMatrix.needsUpdate = true
     if (cargo.instanceColor) cargo.instanceColor.needsUpdate = true
     render.render(scene, cam)
@@ -210,19 +192,22 @@ export async function filmView(f, canvas) {
     ctx.beginPath()
     ctx.rect(350, 0, 930, 720)
     ctx.clip()
-    if (!active)
-      for (const a of f.zones) {
-        const p = a.p.map((b) => pos(b))
-        line(p, '#ffffffbc', 4, '#ffffff05')
-        line(
-          p,
-          z === a ? '#ffbb31' : '#1d4989',
-          2,
-          z === a ? '#ffbb310a' : '#ffffff02',
-        )
-        if (!active) {
-          const [cx, cy] = pos(fit(a.p))
-          if (!z || z === a) {
+    const reserved = [],
+      badges = []
+    for (const a of f.zones) {
+      const p = a.p.map((b) => pos(b))
+      line(p, '#ffffffbc', 4, '#ffffff05')
+      line(
+        p,
+        z === a ? '#ffbb31' : '#1d4989',
+        2,
+        z === a ? '#ffbb310a' : '#ffffff02',
+      )
+      if (!active) {
+        const [cx, cy] = pos(fit(a.p))
+        if (!z || z === a) {
+          reserved.push([cx, cy, 130])
+          badges.push(() => {
             rect(cx - 65, cy - 17, 130, 34, ink, 9)
             draw(
               a.name + '  ·  ' + a.items.length,
@@ -234,11 +219,12 @@ export async function filmView(f, canvas) {
               116,
               'center',
             )
-          }
+          })
         }
       }
+    }
     if (active) {
-      const b = active.item
+      const b = active.items.at(-1)
       const [cx, cy] = pos([b.x, b.z], b.y + b.h + lift + 0.3)
       line(
         [
@@ -248,17 +234,14 @@ export async function filmView(f, canvas) {
         ink,
         2,
       )
-      rect(cx - 47, cy - 54, 94, 27, ink, 7)
-      draw(b.key, cx, cy - 35, 15, white, 750, 86, 'center')
-    } else {
-      for (const road of z?.roads || []) {
-        const [cx, cy] = pos([road.x, road.z])
-        if (cx > 410 && cx < 1220 && cy > 90 && cy < 635) {
-          rect(cx - 49, cy - 12, 98, 24, white, 6)
-          draw(fmt(road.d) + ' yol', cx, cy + 5, 14, ink, 700, 92, 'center')
-        }
-      }
+      reserved.push([cx, cy - 41, 108], [cx, cy, 55])
+      badges.push(() => {
+        rect(cx - 47, cy - 54, 94, 27, ink, 7)
+        draw(active.key, cx, cy - 35, 15, white, 750, 86, 'center')
+      })
     }
+    dimensions({ f, z, active, reserved, pos, line, rect, draw, fmt })
+    badges.forEach((fn) => fn())
     ctx.restore()
     rect(0, 0, 350, 720, white)
     rect(0, 0, 350, 6, blue)
@@ -267,7 +250,7 @@ export async function filmView(f, canvas) {
     draw(
       z
         ? active
-          ? 'Konteyner yerleşimi'
+          ? 'İstif yerleşimi'
           : z.items.length
             ? 'Etap özeti'
             : 'Konteyner planlanmadı'
@@ -278,7 +261,7 @@ export async function filmView(f, canvas) {
       muted,
     )
     const total = z ? z.items.length : f.boxes.length
-    const shown = z ? done + Number(!!active && lift === 0) : total
+    const shown = z ? done + landed : total
     rect(22, 150, 306, 112, '#eaf1ff', 15)
     draw(
       z ? (total ? shown + ' / ' + total : 'Boş alan') : total + ' kayıt',
@@ -323,7 +306,7 @@ export async function filmView(f, canvas) {
       375,
     )
     if (z) {
-      const b = active?.stack || z
+      const b = active || z
       row('Etap sınırına', fmt(b.margin), 414)
       row('Dış sınıra', fmt(b.edge), 453)
       row('En yakın istife', fmt(b.gap), 492)
@@ -334,9 +317,16 @@ export async function filmView(f, canvas) {
     }
     rect(22, 523, 306, 122, ink, 14)
     if (active) {
-      const b = active.item
+      const b = active.items[0],
+        tiers = active.items.at(-1).tier
+      const duplicate = active.items.some((a) => a.overlap)
       draw(
-        b.key + '   /   ' + typeName(b) + '   /   ' + b.tier + '. kat',
+        active.key +
+          '   /   ' +
+          [...new Set(active.items.map(typeName))].join(' + ') +
+          '   /   ' +
+          tiers +
+          ' kat',
         38,
         554,
         18,
@@ -345,8 +335,9 @@ export async function filmView(f, canvas) {
         270,
       )
       draw(
-        [b.label, active.stack.stackLabel].filter(Boolean).join(' · ') ||
-          'İstif ' + active.stack.key,
+        [active.stackLabel, ...active.items.map((a) => a.label)]
+          .filter(Boolean)
+          .join(' · ') || 'İstif · ' + active.items.length + ' kayıt',
         38,
         583,
         16,
@@ -355,13 +346,17 @@ export async function filmView(f, canvas) {
         270,
       )
       draw(
-        b.overlap
+        duplicate
           ? 'Aynı konum ve katta kayıt var'
-          : fmt(b.w) + ' × ' + fmt(b.d) + ' × ' + fmt(b.h),
+          : fmt(b.w) +
+              ' × ' +
+              fmt(b.d) +
+              ' × ' +
+              fmt(active.items.at(-1).y + active.items.at(-1).h),
         38,
         618,
         14,
-        b.overlap ? '#ffd272' : '#92edd4',
+        duplicate ? '#ffd272' : '#92edd4',
         650,
         270,
       )
@@ -413,11 +408,7 @@ export async function filmView(f, canvas) {
     )
     rect(1030, 21, 226, 40, white, 10)
     draw(
-      count +
-        Number(!!active && lift === 0) +
-        ' / ' +
-        f.boxes.length +
-        '  •  Toplam yerleşen',
+      count + landed + ' / ' + f.boxes.length + '  •  Toplam yerleşen',
       1143,
       47,
       15,

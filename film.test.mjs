@@ -48,11 +48,11 @@ try {
     () => document.querySelector('#filmName').textContent === 'check.json',
   )
   await p.locator('#filmChapters button').nth(1).click()
-  assert.equal(await p.inputValue('#filmSeek'), '96')
+  assert.equal(await p.inputValue('#filmSeek'), '60')
   await click('filmPlay')
   await p.waitForTimeout(500)
   await click('filmPlay')
-  assert.ok(+(await p.inputValue('#filmSeek')) > 96)
+  assert.ok(+(await p.inputValue('#filmSeek')) > 60)
   await p.locator('#filmSeek').fill('157')
   await click('filmNext')
   assert.equal(await p.inputValue('#filmSeek'), '158')

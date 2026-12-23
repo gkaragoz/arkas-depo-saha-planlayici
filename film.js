@@ -13,7 +13,7 @@ export function openFilm(current) {
   const dialog = document.createElement('dialog')
   dialog.id = 'filmDialog'
   dialog.innerHTML = `<header><b>Etap sunumu</b><button id="useCurrent">Mevcut plan</button><button id="filmImport">JSON seç</button><input type="file" id="filmFile" accept=".json" hidden>
- <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="4">Hızlı · 6 adet/sn</option><option value="6" selected>Normal · 4 adet/sn</option><option value="12">Yavaş · 2 adet/sn</option><option value="48">İnceleme · 2 sn/adet</option></select>
+ <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="4" selected>Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
  <button class="primary" id="filmSave">MP4 indir</button><button id="filmExit" aria-label="Sunumu kapat">✕</button></header>
  <canvas id="filmScreen" width="1280" height="720"></canvas>
  <section><div id="filmChapters"></div>
