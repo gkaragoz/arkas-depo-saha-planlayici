@@ -26,6 +26,7 @@ export function cueList(data) {
       s = Math.abs(Math.sin(angle))
     entries.push({
       key: 'post:' + id,
+      postId: id,
       text: text.trim(),
       type: type || 'lamp',
       angle,

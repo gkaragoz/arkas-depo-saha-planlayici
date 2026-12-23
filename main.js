@@ -1,3 +1,4 @@
+import { isPanel, panelCamera } from './panel-camera.js'
 import { cargoLabels, labelTargets } from './scene-labels.js'
 import { managePresentation } from './presentation.js'
 import { timingMap } from './cue-list.js'
@@ -1590,9 +1591,15 @@ click('postAdd', () => {
   openLights(null, 'add')
 })
 click('postMove', () => openLights(post, 'move'))
-click('postFocus', () =>
-  v.home(k, false, { x: post[0] * k, y: post[2] / 2, z: post[1] * k }),
-)
+click('postFocus', () => {
+  const panel = isPanel(post[4]) ? panelCamera(B, posts, k).view(post[3]) : null
+  v.home(
+    k,
+    false,
+    { x: post[0] * k, y: panel?.y ?? post[2] / 2, z: post[1] * k },
+    panel,
+  )
+})
 function savePostLabel() {
   if (!post || postMode) return
   const label = el('postLabel')

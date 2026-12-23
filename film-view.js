@@ -1,3 +1,4 @@
+import { isPanel, panelCamera } from './panel-camera.js'
 import { drawMeasures } from './film-measures.js'
 import {
   addParts,
@@ -39,6 +40,18 @@ export async function filmView(f, canvas) {
   const ctx = canvas.getContext('2d', { alpha: false })
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(38, 1280 / 720, 0.2, 4000)
+  const panels = panelCamera(
+    f.boxes.map(({ item }) => item),
+    f.posts,
+    f.m.k,
+  )
+  // Plan in timeline order so seeking, preview and encoding choose the same pan.
+  let previousPanel
+  for (const cue of f.cues) {
+    previousPanel = isPanel(cue.type)
+      ? panels.view(cue.postId, previousPanel)
+      : null
+  }
   const render = new T.WebGLRenderer({
     antialias: true,
     alpha: false,
@@ -195,13 +208,11 @@ export async function filmView(f, canvas) {
     if (c.cue || c.previous) {
       const pose = (a) => {
         if (!a) return [...overview, 2, 1.1, 0]
-        const front = [
-          'office',
-          'small',
-          'large',
-          'building',
-          'fence',
-        ].includes(a.type)
+        if (isPanel(a.type)) {
+          const panel = panels.view(a.postId)
+          return [a.x, a.z, panel.width, panel.y, panel.pitch, panel.heading]
+        }
+        const front = ['office', 'building', 'fence'].includes(a.type)
         const span = Math.hypot(a.w, a.d)
         const size = front
           ? Math.max(6, 1.65 * span, 3 * a.y + span * 0.95)
@@ -219,10 +230,11 @@ export async function filmView(f, canvas) {
         to = pose(wide ? null : c.cue)
       const u = ease(fraction)
       ;[x, y, width, target, pitch] = from.map((v, i) => mix(v, to[i], u))
-      width +=
-        Math.sin(Math.PI * u) *
-        Math.hypot(from[0] - to[0], from[1] - to[1]) *
-        0.45
+      if (!isPanel(c.cue?.type) && !isPanel(c.previous?.type))
+        width +=
+          Math.sin(Math.PI * u) *
+          Math.hypot(from[0] - to[0], from[1] - to[1]) *
+          0.45
       const turn = to[5] - from[5]
       heading = from[5] + u * Math.atan2(Math.sin(turn), Math.cos(turn))
     }
@@ -234,6 +246,12 @@ export async function filmView(f, canvas) {
       target + distance * Math.sin(pitch),
       y + distance * Math.cos(pitch) * Math.cos(heading),
     )
+    if (c.cue || c.previous) {
+      cam.position.y = Math.max(
+        cam.position.y,
+        panels.clearance(cam.position.x, cam.position.z),
+      )
+    }
     cam.lookAt(x, target, y)
     for (const i of prior) put(i)
     prior = active ? active.items.map((_, i) => count + i) : []

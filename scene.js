@@ -887,7 +887,7 @@ export function resize() {
   controls.minDistance = span / (48 * tangent)
   controls.maxDistance = span / (0.4 * tangent)
 }
-export function home(k = 1, top = false, b) {
+export function home(k = 1, top = false, b, panel) {
   const restore = cam === perspective
   projection(false)
   resize()
@@ -902,6 +902,19 @@ export function home(k = 1, top = false, b) {
   cam.position
     .copy(controls.target)
     .add(top ? new T.Vector3(0, 700, 0.001) : new T.Vector3(184, 530, 535))
+  if (panel) {
+    const { pitch, heading } = panel
+    cam.position
+      .copy(controls.target)
+      .addScaledVector(
+        new T.Vector3(
+          Math.cos(pitch) * Math.sin(heading),
+          Math.sin(pitch),
+          Math.cos(pitch) * Math.cos(heading),
+        ),
+        775,
+      )
+  }
   cam.zoom = b ? 4 : 1 / k
   cam.updateProjectionMatrix()
   controls.update()
