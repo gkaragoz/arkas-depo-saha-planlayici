@@ -1042,3 +1042,60 @@ aside.editing #art {
 #notice {
   pointer-events: none;
 }
+#clearAll,
+#boxActions #delete {
+  color: #bd3045;
+  background: #fff4f5;
+  font-size: 12px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+#clearAll:hover:not(:disabled),
+#boxActions #delete:hover {
+  background: #ffe5e9;
+}
+#confirmRemove {
+  background: #c52f46;
+  color: white;
+  padding: 0 16px;
+}
+.clearButtons {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+#layer {
+  border: 1px solid #d9e5ff;
+  border-radius: 7px;
+  background: #f2f6ff;
+  color: #2458cd;
+  padding: 6px 4px;
+  font:
+    600 12px 'Inter Variable',
+    sans-serif;
+  cursor: pointer;
+  max-width: 125px;
+}
+.planning #clearAll {
+  display: none;
+}
+@media (max-width: 960px) {
+  #clearAll span {
+    display: none;
+  }
+  #clearAll {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+}
+@media (max-width: 375px) {
+  #project svg {
+    display: none;
+  }
+  #project {
+    font-size: 10px;
+  }
+  #tools {
+    margin-right: 0;
+  }
+}

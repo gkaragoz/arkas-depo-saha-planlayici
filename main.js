@@ -1,4 +1,4 @@
-import { stacks, transform, overlap } from './group.js'
+import { stacks, transform, overlap, removeContainers } from './group.js'
 import { placement, exposed, preserveStays } from './placement.js'
 import * as studio from './studio.js'
 import { respace } from './planning.js'
@@ -175,10 +175,41 @@ function group() {
 }
 function selectMany(list) {
   reset()
-  picked = stacks(B, list)
+  picked = [...new Set(list)]
   selected = picked[0]
   if (selected) $('aside').classList.remove('closed')
   update()
+}
+function partialStacks() {
+  return picked.length > 1 && stacks(B, picked).length !== picked.length
+}
+function erase(list) {
+  if (!list.length) return
+  const { list: kept, lowered } = removeContainers(B, list)
+  down = null
+  endDrag()
+  reset()
+  commit(kept)
+  notice(
+    list.length +
+      ' konteyner silindi.' +
+      (lowered ? ' ' + lowered + ' konteyner aşağı indi.' : '') +
+      ' Geri al · Ctrl+Z',
+  )
+}
+function askClear() {
+  if (!B.length || studio.active() || clearDialog.open) return
+  el('clearText').textContent =
+    'Sahadaki ' +
+    B.length +
+    ' konteyner kaldırılacak. Saha ölçeği korunacak. Ctrl+Z ile geri alabilirsiniz.'
+  clearDialog.showModal()
+}
+function deleteSelection() {
+  if (!selected || studio.active() || direct || drag) return
+  const selection = group()
+  if (selection.length > 1 && selection.length === B.length) return askClear()
+  erase(selection)
 }
 function changeGroup(moved) {
   if (!moved)
@@ -192,6 +223,8 @@ function changeGroup(moved) {
   commit(list, k, sample)
 }
 function nudge(x, z, rotate = false) {
+  if (partialStacks())
+    return notice('Taşımadan önce istiflerin tamamını seçin.')
   const all = picked.length > 1 ? stacks(B, group()) : [selected]
   if (all.length === 1 && (selected.y || above(selected, B)))
     return notice('Tek parçayı ayırmak için üstteki konteyneri sürükleyin.')
@@ -292,6 +325,7 @@ function update() {
     fmt((B.reduce((s, a) => s + (a.y ? 0 : a.w * a.d), 0) * 100) / area(k), 1)
   el('undo').disabled = !history.length
   el('redo').disabled = !future.length
+  el('clearAll').disabled = !B.length
   el('options').hidden = !!selected
   $('h2').textContent = many
     ? picked.length + ' konteyner seçili'
@@ -304,11 +338,40 @@ function update() {
  <button id="back"><i data-lucide="x"></i>Seçimi kaldır</button>`
     : ''
   if (selected) {
+    if (!many && !placing) {
+      const column = stacks(B, [b]).sort((a, b) => a.y - b.y)
+      if (column.length > 1) {
+        const info = el('selected').querySelector('.boxInfo')
+        const select = document.createElement('select')
+        select.id = 'layer'
+        select.setAttribute('aria-label', 'İstiften kat seç')
+        column.forEach((a, i) =>
+          select.add(
+            new Option(
+              i + 1 + '. kat · #' + a.id,
+              String(a.id),
+              false,
+              a === b,
+            ),
+          ),
+        )
+        select.onchange = () => {
+          const chosen = column[select.selectedIndex]
+          reset()
+          selected = chosen
+          update()
+          v.canvas.focus({ preventScroll: true })
+        }
+        info.querySelector('b').replaceWith(select)
+      }
+    }
     if (many) {
       el('selected').querySelector('p').textContent =
-        'Tüm seçili istifler birlikte hareket eder.'
-      for (const id of ['stack', 'copy', 'delete']) el(id).hidden = true
+        'Del ile yalnızca seçili ' + picked.length + ' konteyneri silin.'
+      for (const id of ['stack', 'copy']) el(id).hidden = true
+      el('delete').innerHTML = '<i data-lucide="trash-2"></i>Seçilileri sil'
     }
+    el('delete').title = many ? 'Seçilileri sil (Del)' : 'Konteyneri sil (Del)'
     el('selected').insertAdjacentHTML(
       'beforeend',
       `<div id="precision">
@@ -333,11 +396,11 @@ function update() {
       if (e.key === 'Enter') el('setPos').click()
     }
     el('precision').hidden =
-      placing || (!many && (!!b.y || !!above(selected, B)))
+      placing || partialStacks() || (!many && (!!b.y || !!above(selected, B)))
     el('boxActions').hidden = placing
     el('back').hidden = placing
     if (!many && above(selected, B)) {
-      el('stack').disabled = el('delete').disabled = true
+      el('stack').disabled = true
     }
     click('turn', () => nudge(0, 0, true))
     for (const [id, x, z] of [
@@ -349,11 +412,7 @@ function update() {
       click(id, () => nudge(x, z))
     click('back', stop)
     click('focus', () => v.home(k, false, b))
-    click('delete', () => {
-      if (blocked()) return
-      reset()
-      commit(B.filter((a) => a !== b))
-    })
+    click('delete', deleteSelection)
     click('stack', () => {
       if (blocked()) return
       reset()
@@ -392,17 +451,21 @@ function update() {
     : 'Boşluk 0–50 m arasında olmalı.'
   $('aside').classList.toggle('editing', !!selected)
   el('contextHelp').textContent = locked
-    ? 'Alttaki konteyner kilitli. Önce en üsttekini taşıyın.'
+    ? 'Silince üstteki konteynerler aşağı iner. Taşımak için önce üst katı boşaltın.'
     : placing
       ? 'R ile döndürün · Alt ile serbest taşıyın'
       : many
-        ? 'Grup olarak taşımak için yeni konumu seçin.'
+        ? partialStacks()
+          ? 'Grup taşıma için kalan katları da seçin.'
+          : 'Grup olarak taşımak için yeni konumu seçin.'
         : selected
           ? 'Sürükleyin veya Taşı ile hedef seçin.'
           : 'Eklemek için sahada bir nokta seçin. Taşımak için bir konteyneri sürükleyin.'
   el('place').innerHTML =
     many && !placing
-      ? '<i data-lucide="move"></i>Grubu taşı'
+      ? partialStacks()
+        ? '<i data-lucide="layers"></i>İstiflerin tamamını seç'
+        : '<i data-lucide="move"></i>Grubu taşı'
       : placing
         ? '<i data-lucide="x"></i>İptal · Esc'
         : locked
@@ -419,7 +482,7 @@ function update() {
     : '<i data-lucide="rotate-ccw"></i>Döndür <b>Sol tuş</b><i data-lucide="move"></i>Kaydır <b>Sağ tuş</b><i data-lucide="mouse"></i>Yakınlaştır'
   if (multi)
     el('hint').textContent =
-      'Kutuyla seçmek için sürükleyin veya istiflere tıklayın'
+      'Kutuyla seçin veya konteynerlere tıklayın · Ctrl+A tümünü seçer'
   if (batch)
     el('hint').textContent = 'Grubu taşımak için tıklayın · Esc ile iptal'
   el('plan').innerHTML =
@@ -456,6 +519,7 @@ function start() {
   hand = false
   multi = false
   if (picked.length > 1) {
+    if (partialStacks()) return selectMany(stacks(B, picked))
     mode = 'batch'
     multi = false
     update()
@@ -534,6 +598,7 @@ for (const [id, step] of [
     gapChanged()
   })
 function gapChanged() {
+  if (partialStacks()) return update()
   if (
     !mode &&
     B.length &&
@@ -611,6 +676,11 @@ click('collapse', () => $('aside').classList.toggle('closed'))
 click('undo', () => restore(history, future))
 click('redo', () => restore(future, history))
 const dialog = $('dialog')
+const clearDialog = el('confirmClear')
+click('clearAll', askClear)
+clearDialog.querySelector('form').onsubmit = (e) => {
+  if (e.submitter === el('confirmRemove')) erase(B)
+}
 for (const id of ['project', 'estimate', 'settings', 'saved'])
   click(id, () => {
     el('distance').value = (55.82 * k).toFixed(2)
@@ -889,7 +959,7 @@ v.canvas.addEventListener('pointerup', (e) => {
       : !b
         ? []
         : old.includes(b)
-          ? old.filter((a) => a.x !== b.x || a.z !== b.z)
+          ? old.filter((a) => a !== b)
           : [...old, b]
     endDrag()
     selectMany(list)
@@ -934,7 +1004,22 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (studio.active()) return
-  if (dialog.open || e.target.tagName === 'INPUT') return
+  if (
+    dialog.open ||
+    clearDialog.open ||
+    e.target.matches('input,textarea,[contenteditable=true]')
+  )
+    return
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    e.key.toLowerCase() === 'a' &&
+    !direct &&
+    !drag
+  ) {
+    e.preventDefault()
+    if (B.length) selectMany(B)
+    return
+  }
   if (e.key === 'Escape') {
     down = null
     endDrag()
@@ -962,8 +1047,11 @@ window.addEventListener('keydown', (e) => {
     nudge(...dir)
   }
   if (e.key.toLowerCase() === 'r' && selected && !mode) nudge(0, 0, true)
-  if (!mode && e.key === 'Delete' && selected && picked.length < 2)
-    el('delete').click()
+  if (e.key === 'Delete' && selected && !e.repeat) {
+    e.preventDefault()
+    deleteSelection()
+    return
+  }
   if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key)) {
     e.preventDefault()
     el(e.key === 'y' || e.shiftKey ? 'redo' : 'undo').click()

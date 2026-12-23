@@ -1,4 +1,24 @@
 import { fits, yard } from './layout.js'
+
+// Only columns containing a deletion need new elevations. Keep the order
+// and IDs of surviving containers, even when their heights differ.
+export function removeContainers(boxes, selection) {
+  const ids = new Set(selection.map((b) => b.id))
+  const column = (b) => b.x + ':' + b.z
+  const affected = new Set(selection.map(column))
+  const kept = boxes.filter((b) => !ids.has(b.id))
+  const heights = new Map(),
+    moved = new Map()
+  for (const b of kept
+    .filter((b) => affected.has(column(b)))
+    .sort((a, b) => a.y - b.y)) {
+    const key = column(b),
+      y = heights.get(key) ?? 0
+    heights.set(key, y + b.h)
+    if (Math.abs(b.y - y) > 1e-7) moved.set(b.id, { ...b, y })
+  }
+  return { list: kept.map((b) => moved.get(b.id) ?? b), lowered: moved.size }
+}
 export function overlap(a, b, g = 0) {
   return (
     a.y < b.y + b.h - 1e-6 &&

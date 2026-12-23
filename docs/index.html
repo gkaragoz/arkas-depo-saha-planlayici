@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-Dl99zJsr.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Ctq-Hu1g.css">
+    <script type="module" crossorigin src="./assets/index-swrYdESD.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-KtxVlY5k.css">
   </head>
   <body>
     <header>
@@ -37,6 +37,13 @@
       </button>
       <button id="redo" title="Yinele (Ctrl+Y)">
         <i data-lucide="redo-2"></i>
+      </button>
+      <button
+        id="clearAll"
+        title="Sahadaki tüm konteynerleri sil"
+        aria-label="Tümünü sil"
+      >
+        <i data-lucide="trash-2"></i><span>Tümünü sil</span>
       </button>
       <button class="primary" id="export">
         <i data-lucide="download"></i><span>Dışa aktar</span>
@@ -202,7 +209,7 @@
       <div id="cursorNote" hidden></div>
       <div id="marquee" hidden></div>
       <div id="legend" hidden></div>
-      <div id="notice"></div>
+      <div id="notice" role="status"></div>
     </main>
     <dialog>
       <div class="row">
@@ -244,6 +251,18 @@
         >
         · Esri World Imagery</small
       >
+    </dialog>
+    <dialog
+      id="confirmClear"
+      aria-labelledby="clearTitle"
+      aria-describedby="clearText"
+    >
+      <h2 id="clearTitle">Tüm konteynerler silinsin mi?</h2>
+      <p id="clearText"></p>
+      <form method="dialog" class="clearButtons">
+        <button value="cancel" autofocus>Vazgeç</button>
+        <button id="confirmRemove" value="delete">Tümünü sil</button>
+      </form>
     </dialog>
   </body>
 </html>

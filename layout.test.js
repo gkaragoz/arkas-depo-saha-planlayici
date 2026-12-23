@@ -103,3 +103,19 @@ test('Changing one box keeps the other stay dates and invalidates old paths', ()
   assert.equal(list[1].departure, 7)
   assert(a.path)
 })
+import { removeContainers } from './group.js'
+test('Delete only selected IDs and settle mixed-height stacks without changing history', () => {
+  const a = { id: 1, x: 7, z: 2, y: 0, h: 2.591 },
+    b = { ...a, id: 2, y: a.h, h: 2.896 },
+    c = { ...a, id: 3, y: a.h + b.h },
+    d = { ...a, id: 4, x: 20 }
+  const original = [c, b, d, a]
+  const middle = removeContainers(original, [b])
+  assert.equal(middle.lowered, 1)
+  assert.equal(middle.list[0].y, a.h)
+  assert.equal(middle.list[1], d)
+  assert.equal(original[0].y, a.h + b.h)
+  const multiple = removeContainers(original, [a, b])
+  assert.deepEqual(multiple.list, [{ ...c, y: 0 }, d])
+  assert.equal(removeContainers(original, original).list.length, 0)
+})
