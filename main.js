@@ -15,6 +15,7 @@ import {
   Zap,
   Pentagon,
   Building2,
+  Building,
   Route,
   Lightbulb,
   ChevronDown,
@@ -89,6 +90,7 @@ const icons = () =>
       Zap,
       Pentagon,
       Building2,
+      Building,
       Route,
       Lightbulb,
       ChevronDown,
@@ -147,7 +149,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 9
+const revision = 10
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -1071,12 +1073,14 @@ const sizes = ['eqW', 'eqD', 'eqH'].map(el)
 let roadStart = null
 const tools = {
   bridges: ['Kantar', 'Araç kantarı', 'weight'],
+  buildings: ['Bina', 'Katlı bina', 'building'],
   offices: ['Ofis', 'Konteyner ofis', 'building-2'],
   lanes: ['Yol', 'Yol çiz', 'route'],
   lights: ['Direk', 'Aydınlatma', 'lightbulb'],
   panels: ['Pano', 'Elektrik panoları', 'zap'],
 }
 function kind(p) {
+  if (p[4] === 'building') return 'buildings'
   if (p[4] === 'bridge') return 'bridges'
   return p[4] === 'road'
     ? 'lanes'
@@ -1104,6 +1108,15 @@ Array.from(el('panelTypes').children).forEach(
         ? setSizes('large', [2, 0.8, 2.2])
         : setSizes('small', [0.8, 0.4, 1.2])),
 )
+function floorSummary() {
+  const n = el('floorCount').valueAsNumber,
+    h = el('eqH').valueAsNumber
+  el('floorSummary').textContent =
+    Number.isInteger(n) && n >= 1 && n <= 100 && h >= 0.05 && h <= 50
+      ? 'Toplam ' + fmt(n * h, 3) + ' m'
+      : 'Kat ve yüksekliği kontrol et'
+}
+el('floorCount').oninput = el('eqH').oninput = floorSummary
 function openLights(chosen = null, action = '', target = tool) {
   reset()
   lighting = true
@@ -1115,11 +1128,18 @@ function openLights(chosen = null, action = '', target = tool) {
   if (previous !== tool) el('bridgeAngle').value = 0
   if (post?.[4])
     el('bridgeAngle').value = +(((post[7] ?? 0) * 180) / Math.PI).toFixed(8)
+  if (previous !== tool && tool === 'buildings') {
+    setSizes('building', [12, 8, 3])
+    el('floorCount').value = 2
+  }
   if (previous !== tool && tool === 'offices') setSizes('office', [6, 2.4, 2.6])
   if (previous !== tool && tool === 'panels') setSizes('small', [0.8, 0.4, 1.2])
   postMode = action
   if (post?.[4] === 'road') el('roadWidth').value = post[6]
-  else if (post?.[4]) setSizes(post[4], [post[5], post[6], post[2]])
+  else if (post?.[4] === 'building') {
+    el('floorCount').value = post[8]
+    setSizes('building', [post[5], post[6], +(post[2] / post[8]).toFixed(9)])
+  } else if (post?.[4]) setSizes(post[4], [post[5], post[6], post[2]])
   $('aside').classList.toggle('closed', !!action && innerWidth <= 760)
   update()
 }
@@ -1146,6 +1166,7 @@ function renderLights() {
       (a) =>
         new Option(
           nameOf(a) +
+            (a[4] === 'building' ? ' · ' + a[8] + ' kat' : '') +
             ' · ' +
             (a[4] ? [a[5], a[6], a[2]].join(' × ') : a[2]) +
             ' m',
@@ -1166,9 +1187,17 @@ function renderLights() {
     tool === 'bridges' ? 'Boy (m)' : 'En (m)'
   el('eqD').parentElement.firstChild.textContent =
     tool === 'bridges' ? 'En (m)' : 'Derinlik (m)'
+  el('floorRow').hidden = tool !== 'buildings'
+  el('eqH').parentElement.firstChild.textContent =
+    tool === 'buildings' ? 'Kat yüksekliği (m)' : 'Yükseklik (m)'
+  if (tool === 'buildings') floorSummary()
   el('panelTypes').hidden = tool !== 'panels'
   el('equipment').hidden =
     tool === 'lanes' || tool === 'lights' || postMode === 'move'
+  el('eqResize').textContent =
+    tool === 'buildings'
+      ? 'Bina değişikliklerini uygula'
+      : 'Ölçü ve açıyı uygula'
   el('eqResize').hidden = !post || !!postMode
   el('postAdd').innerHTML = postMode
     ? '<i data-lucide="x"></i>İptal · Esc'
@@ -1216,6 +1245,10 @@ function equipment(x, z, id) {
     return [x, z, h, id, 'bridge', w, d, bridgeAngle(x, z)]
   const data = [x, z, h, id, panelType, w, d]
   const angle = (el('bridgeAngle').valueAsNumber * Math.PI) / 180
+  if (tool === 'buildings') {
+    const floors = el('floorCount').valueAsNumber
+    return [x, z, +(h * floors).toFixed(9), id, 'building', w, d, angle, floors]
+  }
   if (angle !== 0) data.push(angle)
   return data
 }
@@ -1351,6 +1384,11 @@ click('eqResize', () => {
 })
 click('postAdd', () => {
   if (postMode) return openLights(post)
+  if (
+    tool === 'buildings' &&
+    (!el('floorCount').value || !el('floorCount').checkValidity())
+  )
+    return notice('Kat sayısı 1–100 arasında tam sayı olmalı')
   if (
     tool !== 'lights' &&
     tool !== 'lanes' &&

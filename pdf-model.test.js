@@ -60,6 +60,24 @@ test('Equipment angles persist in plans and alter collision axes, old gate is cl
   }
   assert.equal(poleIssue([374, 178, 2, 45, 'office', 3, 2, 0], [], [], 1), '')
 })
+test('Building floor counts, total height and rotated footprint survive plan conversion', () => {
+  const p = [180, 90, 19.5, 71, 'building', 12, 8, Math.PI / 2, 6]
+  assert.ok(validPosts([p], 1))
+  for (const count of [0, 3.5, 101])
+    assert.ok(!validPosts([[...p.slice(0, 8), count]], 1))
+  const model = planModel({
+    k: 1,
+    posts: [p],
+    bounds: striped,
+    stages: regions,
+    B: [],
+  })
+  const a = model.equipment.find((a) => a.key === 'B71')
+  assert.equal(a.floors, 6)
+  assert.equal(a.h, 19.5)
+  assert.equal(a.angle, Math.PI / 2)
+  assert.ok(poleIssue(p, [], [{ x: 180, z: 95, w: 1, d: 1 }], 1))
+})
 test('Distances exclude diagonal neighbours and use opposing edges', () => {
   const a = { x: 10, z: 10, w: 6, d: 2, key: 'K1' }
   const r = clearances(a, [

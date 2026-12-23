@@ -1,3 +1,4 @@
+import { drawBuilding } from './building.js'
 import { traffic } from './traffic.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -601,6 +602,22 @@ export function drawPosts(posts, selected, editing) {
       }
       for (let i = -2; i <= 2; i++)
         deck((w * i) / 6, 0, h * 1.01, w * 0.004, d * 0.8, 0.014, 0x30405c)
+    } else if (post[4] === 'building') {
+      drawBuilding(
+        (x, y, z, w, h, d, color, a) =>
+          box(x, y + h / 2, z, w, h, d, color, -a),
+        {
+          x,
+          z,
+          w: post[5] / land.scale.x,
+          d: post[6] / land.scale.x,
+          h,
+          angle: post[7],
+          floors: post[8],
+        },
+        0.3,
+        active,
+      )
     } else if (post[4] === 'office') {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x
@@ -706,9 +723,14 @@ export function drawPosts(posts, selected, editing) {
     if (editing) {
       const badge = document.createElement('span')
       badge.textContent =
-        ({ bridge: 'T', office: 'O', road: 'Y', small: '⚡', large: '⚡' }[
-          post[4]
-        ] || '') + id
+        ({
+          building: 'B',
+          bridge: 'T',
+          office: 'O',
+          road: 'Y',
+          small: '⚡',
+          large: '⚡',
+        }[post[4]] || '') + id
       badge.className = 'lampBadge' + (active ? ' active' : '')
       canvas.parentElement.append(badge)
       badges.push(badge)

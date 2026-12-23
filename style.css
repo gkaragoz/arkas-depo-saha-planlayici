@@ -1297,7 +1297,7 @@ aside.editing #art {
     min-width: 22px;
   }
 }
-.planning #tools :is(#lanes, #offices) {
+.planning #tools :is(#lanes, #offices, #buildings) {
   display: none;
 }
 header button,
@@ -1414,11 +1414,43 @@ header button,
 #panelTypes button {
   flex: 1;
 }
+#floorRow:not([hidden]) {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #586684;
+}
+#floorCount {
+  display: block;
+  width: 76px;
+  border: 1px solid #dae3f1;
+  padding: 7px;
+  border-radius: 7px;
+  margin-top: 4px;
+}
+#floorSummary {
+  color: #1d55c9;
+  background: #eff4ff;
+  padding: 9px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+@media (min-width: 1321px) and (max-width: 1520px) {
+  header #tools button {
+    padding: 0 4px;
+    gap: 4px;
+  }
+}
 #sizes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 12px;
+}
+#equipment:has(#floorRow:not([hidden])) #sizes {
+  grid-template-columns: 1fr 1fr 1.45fr;
 }
 #sizes label {
   font-size: 11px;

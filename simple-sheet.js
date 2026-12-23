@@ -212,7 +212,9 @@ export function simpleSheets(
     rect(15, 39, 237, 12, white)
     text(m.count + ' konteyner', 20, 47, 14, ink, true)
     text(
-      m.equipment.filter((a) => a.type === 'office').length +
+      m.equipment.filter((a) => a.type === 'building').length +
+        ' bina      ' +
+        m.equipment.filter((a) => a.type === 'office').length +
         ' ofis      ' +
         m.equipment.filter((a) => a.type === 'bridge').length +
         ' kantar      ' +

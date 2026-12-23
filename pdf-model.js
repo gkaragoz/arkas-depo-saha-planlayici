@@ -50,6 +50,7 @@ export const palette = [
 ]
 export const types = {
   bridge: ['T', 'Araç kantarı', '#f09059'],
+  building: ['B', 'Bina', '#8ac5cd'],
   office: ['O', 'Konteyner ofis', '#f3bc65'],
   small: ['P', 'Küçük pano', '#ffda3d'],
   large: ['P', 'Büyük pano', '#ffda3d'],
@@ -82,6 +83,7 @@ export function planModel({ B, k, sample, posts, bounds, stages, grid }) {
   })
   const equipment = posts.map((p) => ({
     ...footprint(p, k),
+    floors: p[4] === 'building' ? p[8] : undefined,
     type: p[4] || 'lamp',
     id: p[3],
     h: p[2],
@@ -111,7 +113,12 @@ export function planModel({ B, k, sample, posts, bounds, stages, grid }) {
   }
   for (const a of equipment) {
     const [prefix, name, color] = types[a.type]
-    Object.assign(a, { key: prefix + a.id, name, color, ref: register(a) })
+    Object.assign(a, {
+      key: prefix + a.id,
+      name: a.floors ? name + ' · ' + a.floors + ' kat' : name,
+      color,
+      ref: register(a),
+    })
   }
   const columns = new Map()
   for (const b of B) {

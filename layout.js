@@ -99,6 +99,23 @@ export function poleIssue(item, posts, boxes, k) {
       ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
     )
       return 'Kantar ölçülerini ve açıyı kontrol edin'
+  } else if (type === 'building') {
+    const floors = item[8]
+    if (
+      item.length !== 9 ||
+      !Number.isInteger(floors) ||
+      floors < 1 ||
+      floors > 100
+    )
+      return 'Kat sayısı 1–100 arasında tam sayı olmalı'
+    if (
+      !Number.isFinite(item[7]) ||
+      !Number.isFinite(h) ||
+      ![w, d, h / floors].every(
+        (n) => Number.isFinite(n) && n >= 0.05 - 1e-9 && n <= 50,
+      )
+    )
+      return 'Bina ölçülerini ve kat yüksekliğini kontrol edin'
   } else if (item.length === 7 || item.length === 8) {
     if (item.length === 8 && !Number.isFinite(item[7])) return 'Geçersiz açı'
     if (

@@ -235,6 +235,7 @@ export async function downloadPlan(snapshot) {
       ['İç sınır', blue],
       ['Etap', palette[3]],
       ['Konteyner', '#77aaf9'],
+      ['Bina', types.building[2]],
       ['Ofis', types.office[2]],
       ['Kantar', types.bridge[2]],
       ['Pano', types.small[2]],
@@ -596,7 +597,9 @@ export async function downloadPlan(snapshot) {
           label(
             ground && a.type === 'road'
               ? a.key + ' · ' + n(a.d, 2) + ' m yol'
-              : a.key,
+              : a.floors
+                ? a.key + ' · ' + a.floors + ' kat'
+                : a.key,
             x,
             y,
             navy,
@@ -642,7 +645,9 @@ export async function downloadPlan(snapshot) {
   legend()
   map(m.site)
   footer(m.site.scale, 'YERLEŞİM', [
-    m.equipment.filter((a) => a.type === 'office').length +
+    m.equipment.filter((a) => a.type === 'building').length +
+      ' bina   /   ' +
+      m.equipment.filter((a) => a.type === 'office').length +
       ' ofis   /   ' +
       m.equipment.filter((a) => ['large', 'small'].includes(a.type)).length +
       ' pano   /   ' +
@@ -819,7 +824,7 @@ export async function downloadPlan(snapshot) {
     [24, 54, 24, 35, 35, 29, 29, 30, 26, 32],
     objects.map((a) => [
       a.key,
-      a.name,
+      a.floors ? a.name + ' × ' + n(a.h / a.floors, 3) + ' m' : a.name,
       a.ref,
       n(a.x),
       n(a.z),
@@ -831,7 +836,7 @@ export async function downloadPlan(snapshot) {
     ]),
     [
       'D   Direk     P   Pano     O   Ofis     T   Kantar',
-      'Y   Araç yolu     W   Yaya yolu     G   Giriş',
+      'Y   Araç yolu     W   Yaya yolu     B   Bina',
       'Boy ekseninin yönü açı sütunundadır.',
     ],
   )

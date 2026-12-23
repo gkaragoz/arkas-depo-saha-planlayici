@@ -1,3 +1,4 @@
+import { drawBuilding } from './building.js'
 import { dimensions } from './film-dimensions.js'
 import { explain, explainCamera } from './film-explainer.js'
 import * as T from 'three'
@@ -85,7 +86,8 @@ export async function filmView(f, canvas) {
             white,
             angle,
           )
-    } else block(x, 0.12, z, w, a.h || 1, d, color, angle)
+    } else if (type === 'building') drawBuilding(block, a, 0.12)
+    else block(x, 0.12, z, w, a.h || 1, d, color, angle)
   }
   const ribs = document.createElement('canvas')
   ribs.width = 256

@@ -6,7 +6,7 @@
     "test": "node --test layout.test.js planning.test.js pdf-model.test.js film.test.js area-model.test.js",
     "dev": "vite",
     "build": "vite build --base=./ --outDir docs",
-    "test:browser": "node browser.test.mjs && node drag.test.mjs && node studio.test.mjs && node delete.test.mjs && node poles.test.mjs && node copy.test.mjs && node equipment.test.mjs && node roads.test.mjs && node bounds.test.mjs && node vertices.test.mjs && node labels.test.mjs && node ruler.test.mjs && node film.test.mjs && node area.test.mjs"
+    "test:browser": "node browser.test.mjs && node drag.test.mjs && node studio.test.mjs && node delete.test.mjs && node poles.test.mjs && node copy.test.mjs && node equipment.test.mjs && node roads.test.mjs && node bounds.test.mjs && node vertices.test.mjs && node labels.test.mjs && node ruler.test.mjs && node film.test.mjs && node area.test.mjs && node building.test.mjs"
   },
   "keywords": [],
   "author": "",

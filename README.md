@@ -28,6 +28,8 @@ Bir konteyneri veya grubu seçip **Etiket ekle** ya da **Seçimi etiketle** ile 
 
 **Yol** aracında genişliği belirleyin, **Yol çiz** seçeneğine basın ve haritada güzergâhı tıklayın. Her bölüm ayrı kaydedilir. Esc ile bitirin. Yol üzerinde pano, ofis, kantar ve direk yerleştirilebilir. Depolama konteynerleri yol dışında kalır. Araç rotaları yollara kilitli değildir.
 
+**Bina** aracında en, derinlik, kat yüksekliği ve kat sayısını girin. Zemin katı toplam sayıya dahil edin. **Bina ekle** ile konumu seçin. Seçili binanın kat sayısını değiştirmek için **Bina değişikliklerini uygula** düğmesine basın. Toplam yükseklik kat sayısı ile kat yüksekliğinin çarpımıdır.
+
 **Yön (°)** alanına açı girin ve **Ölçü ve açıyı uygula** düğmesine basın. Pano, konteyner ofis ve kantarı seçiliyken veya yerleştirirken R ile 90° sağa, Shift+R ile 90° sola döndürebilirsiniz. Seçili nesnede ±90° düğmeleri değişikliği hemen kaydeder. Kantarı elle döndürmek otomatik yol hizalamasını kapatır.
 
 **Kantar** aracı başlangıçta 18 × 3 × 0,35 m örnek ölçüler kullanır. Boyutları ve yönü değiştirebilirsiniz. **Yola hizala** açıkken kantarın merkezinin bulunduğu yolun açısını alır. Simülasyonda kantar geçilebilir kabul edilir, tonaj hesabı yapılmaz.
