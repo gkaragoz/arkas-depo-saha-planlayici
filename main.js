@@ -1,3 +1,4 @@
+import { createRuler, validMeasures } from './ruler.js'
 import { stacks, transform, overlap, removeContainers } from './group.js'
 import { copyLane, snapshot } from './copy.js'
 import { placement, exposed, preserveStays } from './placement.js'
@@ -22,6 +23,7 @@ import {
   FileDown,
   Tag,
   Satellite,
+  Ruler,
   Weight,
   Container,
   Scan,
@@ -92,6 +94,7 @@ const icons = () =>
       FileDown,
       Tag,
       Satellite,
+      Ruler,
       Weight,
       Container,
       Scan,
@@ -136,7 +139,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 6
+const revision = 7
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -173,6 +176,7 @@ let {
   posts = defaultPosts,
   bounds = striped,
   stages = regions,
+  measures = [],
 } = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
@@ -203,14 +207,14 @@ const box = () => {
 }
 const valid = (b) =>
   [b.w, b.d, b.h].every((n) => Number.isFinite(n) && n >= 1 && n <= 50)
-const state = () => ({ B, k, sample, posts, bounds, stages })
+const state = () => ({ B, k, sample, posts, bounds, stages, measures })
 function notice(s) {
   clearTimeout(timer)
   el('notice').textContent = s
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample, posts, bounds, stages } = q)
+  ;({ B, k, sample, posts, bounds, stages, measures } = q)
   try {
     if (
       localStorage.getItem(store) !== lastSaved ||
@@ -246,6 +250,7 @@ function commit(
   nextPosts = posts,
   nextBounds = bounds,
   nextStages = stages,
+  nextMeasures = measures,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -263,15 +268,18 @@ function commit(
     posts: nextPosts,
     bounds: nextBounds,
     stages: nextStages,
+    measures: nextMeasures,
   })
 }
 function restore(a, b) {
   if (!a.length) return
   b.push(state())
   const previousScale = k
-  const keepEditor = editingBounds
+  const keepEditor = editingBounds,
+    keepRuler = ruler.active
   reset()
   editingBounds = keepEditor
+  if (keepRuler) ruler.open()
   apply(a.pop())
   if (k !== previousScale) v.home(k)
 }
@@ -470,7 +478,20 @@ function groupDestination(e, show) {
     )
   return moved
 }
+const ruler = createRuler(
+  v,
+  state,
+  (next) => commit(B, k, sample, true, posts, bounds, stages, next),
+  stop,
+)
+click('ruler', () => {
+  const open = !ruler.active
+  reset()
+  if (open) ruler.open()
+  update()
+})
 function reset() {
+  ruler.close()
   editingBounds = false
   selectedVertex = null
   lastRun = null
@@ -758,6 +779,7 @@ click('originalBounds', () => {
 })
 function update() {
   useBounds(bounds)
+  ruler.sync()
   const zones = stages.map((p) => Math.abs(metrics(p)[0]))
   const stageDifference = area(1) - zones.reduce((sum, n) => sum + n, 0)
   roads([])
@@ -774,7 +796,7 @@ function update() {
         : B
   obstacles = arr
   el('cursorNote').hidden = true
-  v.canvas.style.cursor = placing ? 'crosshair' : 'grab'
+  v.canvas.style.cursor = placing || ruler.active ? 'crosshair' : 'grab'
   v.draw(arr, k, new Set(group().map((a) => a.id)))
   v.origin(moving ? selected : null)
   const handles = selected && !many && !placing && !multi
@@ -970,7 +992,7 @@ function update() {
             ? '<i data-lucide="move"></i>Konteyneri taşı'
             : '<i data-lucide="plus"></i>Sahaya yerleştir'
   el('grid').classList.toggle('on', placing)
-  el('select').classList.toggle('on', !placing && !multi)
+  el('select').classList.toggle('on', !placing && !multi && !ruler.active)
   el('hand').classList.toggle('on', hand)
   v.pan(hand)
   el('hint').innerHTML = placing
@@ -1289,7 +1311,7 @@ function blocked() {
   }
 }
 function start() {
-  if (lighting) reset()
+  if (lighting || ruler.active) reset()
   if (mode) return cancel()
   hand = false
   multi = false
@@ -1407,7 +1429,7 @@ click('snap', () => {
   update()
 })
 click('multi', () => {
-  if (lighting) reset()
+  if (lighting || ruler.active) reset()
   multi = !multi
   mode = ''
   v.previewGroup()
@@ -1529,6 +1551,7 @@ click('import', () => el('file').click())
 el('file').onchange = async (e) => {
   try {
     const q = JSON.parse(await e.target.files[0].text())
+    if (!validMeasures(q.measures ?? [])) throw Error()
     const importedBounds = q.bounds ?? striped
     const importedStages = q.stages ?? regions
     if (
@@ -1589,6 +1612,7 @@ el('file').onchange = async (e) => {
       importedPosts,
       importedBounds,
       importedStages,
+      q.measures ?? [],
     )
     v.home(k)
     dialog.close()
@@ -1814,6 +1838,7 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
+    if (ruler.active) return
     if (
       studio.active() ||
       editingBounds ||
@@ -1857,6 +1882,7 @@ window.addEventListener('blur', () => {
   }
 })
 v.canvas.addEventListener('pointermove', (e) => {
+  if (ruler.active) return ruler.hover(e)
   if (editingBounds) return hoverEdge(e)
   if (studio.active()) return
   if (lighting) {
@@ -1927,6 +1953,7 @@ v.canvas.addEventListener('pointermove', (e) => {
   }
 })
 v.canvas.addEventListener('pointerleave', (e) => {
+  if (ruler.active) return ruler.hover(null)
   if (
     !addVertex.contains(
       e.relatedTarget instanceof Node ? e.relatedTarget : null,
@@ -1947,6 +1974,10 @@ v.canvas.addEventListener('pointerup', (e) => {
   if (!start || start.pointerId !== e.pointerId) return
   const moved =
     Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 5
+  if (ruler.active) {
+    if (!moved && !e.button) ruler.place(e)
+    return
+  }
   if (editingBounds) {
     if (moved || e.button) return
     const target = v.vertexTarget(e, editShape())
@@ -2038,6 +2069,11 @@ window.addEventListener('keydown', (e) => {
     e.target.matches('input,textarea,[contenteditable=true]')
   )
     return
+  if (
+    ruler.active &&
+    !((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase()))
+  )
+    return ruler.key(e)
   if (editingBounds && e.key === 'Delete') {
     e.preventDefault()
     if (!e.repeat) deleteCorner()

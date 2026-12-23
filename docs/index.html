@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-DtzWqoZQ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DdVsLpvD.css">
+    <script type="module" crossorigin src="./assets/index-BQHeYZq0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BnfbpyuA.css">
   </head>
   <body>
     <header>
@@ -147,6 +147,33 @@
           <div>Doluluk<strong id="percent"></strong></div>
         </div>
       </section>
+      <svg id="measureOverlay" aria-hidden="true"></svg>
+      <section id="measurePanel" class="card" hidden>
+        <div>
+          <strong>Cetvel</strong
+          ><button id="measureClose" title="Cetveli kapat">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <p id="measureHelp"></p>
+        <div id="measureStatus">
+          <span id="measureStep"></span><b id="measureTotal"></b>
+        </div>
+        <div>
+          <button id="measureNew" class="primary">Yeni ölçü</button
+          ><button id="measureEnd">Bitir</button
+          ><button id="measureBack" title="Son noktayı kaldır">
+            <i data-lucide="undo-2"></i>
+          </button>
+        </div>
+        <div>
+          <label
+            ><input type="checkbox" id="measureSnap" checked /> Kenara
+            yakala</label
+          ><button id="measureHide">Gizle</button>
+        </div>
+        <div id="measureList"></div>
+      </section>
       <nav class="card">
         <button id="select" class="on" title="Seç ve döndür (Esc)">
           <i data-lucide="mouse-pointer-2"></i>
@@ -158,6 +185,14 @@
           <i data-lucide="grid-2x2"></i>
         </button>
         <hr />
+        <button
+          id="ruler"
+          title="Cetvel · Mesafe ölç"
+          aria-label="Cetvel"
+          aria-pressed="false"
+        >
+          <i data-lucide="ruler"></i>
+        </button>
         <button id="regions" title="Dört etap ve alanları">
           <i data-lucide="layers"></i>
         </button>

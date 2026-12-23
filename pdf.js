@@ -244,6 +244,21 @@ export async function downloadPlan(snapshot) {
       text(s, x + 8, 33.1, 8.5, navy, true)
     })
   }
+  const measured = (snapshot.measures ?? []).flatMap((p, i) => {
+    let total = 0
+    return p.slice(1).map(([u, v], j) => {
+      const [x, z] = p[j],
+        distance = Math.hypot(u - x, v - z) * m.k
+      total += distance
+      return {
+        id: 'Ö' + (i + 1) + '.' + (j + 1),
+        a: [x * m.k, z * m.k],
+        b: [u * m.k, v * m.k],
+        distance,
+        total,
+      }
+    })
+  })
   function map(view, dimensions = false) {
     const detail = !!view.ref,
       scale = detail ? 500 : view.scale,
@@ -447,6 +462,26 @@ export async function downloadPlan(snapshot) {
           })
         } else label(s, x, y, navy, 6, offsets)
       }
+      for (const { a, b, id, distance } of measured) {
+        const [x, y] = pos(a),
+          [u, v] = pos(b)
+        const color = '#00675c'
+        line(x, y, u, v, white, 1.1)
+        line(x, y, u, v, color, 0.55)
+        for (const [cx, cy] of [
+          [x, y],
+          [u, v],
+        ])
+          doc.setFillColor(color).circle(cx, cy, 0.95, 'F')
+        label(
+          id + '   ' + n(distance) + ' m',
+          (x + u) / 2,
+          (y + v) / 2,
+          color,
+          9,
+          [[0, 0], ...offsets],
+        )
+      }
       for (const a of visibleObjects.reverse()) {
         const [x, y] = pos([a.x, a.z])
         if (x >= 14 && x <= 406 && y >= 38 && y <= 242)
@@ -589,6 +624,29 @@ export async function downloadPlan(snapshot) {
         ]),
     ),
     ['Konumlar için K cetveline bakın.'],
+  )
+  table(
+    'Ö',
+    'Cetvel ölçüleri',
+    'Ölçü numarası ve parça sırası   /   Mesafeler saha düzleminde, metre cinsindendir.',
+    [
+      'Parça',
+      'Başlangıç X',
+      'Başlangıç Z',
+      'Bitiş X',
+      'Bitiş Z',
+      'Mesafe',
+      'Birikimli',
+    ],
+    [32, 50, 50, 50, 50, 50, 50],
+    measured.map(({ id, a, b, distance, total }) => [
+      id,
+      ...[...a, ...b, distance, total].map((v) => n(v)),
+    ]),
+    [
+      'Birikimli uzunluk her zincirde sıfırlanır.',
+      'Plan dışı noktalar koordinatlarıyla listelenir.',
+    ],
   )
   const objects = m.equipment.sort(
     (a, b) => a.type.localeCompare(b.type) || a.id - b.id,

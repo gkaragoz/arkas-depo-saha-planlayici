@@ -1184,6 +1184,18 @@ new ResizeObserver(() => {
   resize()
   refresh()
 }).observe(canvas)
+let onView
+export function viewListener(fn) {
+  onView = fn
+}
+export function screenPoint([x, z]) {
+  const p = new T.Vector3(x * land.scale.x, 0.3, z * land.scale.z).project(cam)
+  if (Math.abs(p.z) > 1) return null
+  return [
+    ((p.x + 1) * canvas.clientWidth) / 2,
+    ((1 - p.y) * canvas.clientHeight) / 2,
+  ]
+}
 function frame(now = 0) {
   requestAnimationFrame(frame)
   if (!fleet.tick(now, land.scale.x, dirty) && !dirty) return
@@ -1199,6 +1211,7 @@ function frame(now = 0) {
   scale.style.width = m * unit + 'px'
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
+  onView?.(cam)
   if (handleBox) positionHandles()
   if (nodes.length) positionVertices()
   badges.forEach((badge, i) => {
