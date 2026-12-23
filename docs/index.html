@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-D7ECCwEO.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DZ55B-NZ.css">
+    <script type="module" crossorigin src="./assets/index-D7Zvt1J1.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Y264IoNz.css">
   </head>
   <body>
     <header>
@@ -186,6 +186,51 @@
         </div>
         <div id="measureList"></div>
       </section>
+      <svg id="areaOverlay" aria-label="Alan ölçümleri"></svg>
+      <section class="card" id="areaPanel" hidden>
+        <div>
+          <strong>Alan ölçer</strong
+          ><button id="areaClose" aria-label="Alan ölçeri kapat">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div>
+          <button id="areaDraw">Alan çiz</button
+          ><button id="areaAuto">Alan oluştur</button>
+        </div>
+        <form id="areaRequest" hidden>
+          <label
+            >Net hedef (m²)<input
+              id="areaTarget"
+              type="number"
+              required
+              min="0.01"
+              step="0.01"
+              value="500" /></label
+          ><button class="primary" id="areaFind">Boş yer bul</button>
+        </form>
+        <div id="areaReadout">
+          <span>Brüt <b id="areaGross"></b></span
+          ><span>Engel ve hariç alan <b id="areaBlocked"></b></span
+          ><span>Net <b id="areaValue"></b></span
+          ><small id="areaLength"></small>
+        </div>
+        <p id="areaHelp" role="status"></p>
+        <div id="areaActions">
+          <button class="primary" id="areaFinish">Bitir</button
+          ><button id="areaRemovePoint">Köşeyi sil</button
+          ><button id="areaCancel">Vazgeç</button>
+        </div>
+        <label id="adaptRow"
+          ><input type="checkbox" id="areaAdapt" checked /> Taşırken boşluğa
+          uyarla</label
+        >
+        <div>
+          <b id="areaHeading">Kayıtlı alanlar</b
+          ><button id="areaHide">Gizle</button>
+        </div>
+        <div id="areaList"></div>
+      </section>
       <nav class="card">
         <button id="select" class="on" title="Seç ve döndür (Esc)">
           <i data-lucide="mouse-pointer-2"></i>
@@ -204,6 +249,14 @@
           aria-pressed="false"
         >
           <i data-lucide="ruler"></i>
+        </button>
+        <button
+          id="areaTool"
+          title="Alan ölçer · Alan oluştur"
+          aria-label="Alan ölçer"
+          aria-pressed="false"
+        >
+          <i data-lucide="pentagon"></i>
         </button>
         <button id="regions" title="Dört etap ve alanları">
           <i data-lucide="layers"></i>

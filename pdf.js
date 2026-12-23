@@ -1,3 +1,4 @@
+import { obstacles, breakdown, anchor, perimeter } from './area-model.js'
 import { pdfGround } from './imagery.js'
 import { simpleSheets } from './simple-sheet.js'
 import { measurements } from './measure-sheet.js'
@@ -264,6 +265,11 @@ export async function downloadPlan(snapshot) {
       }
     })
   })
+  const occupied = snapshot.areas?.length ? obstacles(snapshot) : []
+  const plots = (snapshot.areas ?? []).map((a) => ({
+    ...a,
+    ...breakdown(a.rings, m.k, occupied),
+  }))
   function map(view, dimensions = false) {
     const detail = !!view.ref,
       scale = detail ? 500 : view.scale,
@@ -470,6 +476,17 @@ export async function downloadPlan(snapshot) {
             h: vertical ? width : 3,
           })
         } else label(s, x, y, navy, 6, offsets)
+      }
+      for (const plot of plots) {
+        const project = ([x, z]) => pos([x * m.k, z * m.k])
+        for (const ring of plot.rings) poly(ring.map(project), '#008665', 0.55)
+        label(
+          'A' + plot.id + ' · Net ' + n(plot.usable, 2) + ' m²',
+          ...project(anchor(plot.rings)),
+          '#00675c',
+          9,
+          [[0, 0], ...offsets],
+        )
       }
       for (const { a, b, id, distance } of measured) {
         const [x, y] = pos(a),
@@ -762,6 +779,23 @@ export async function downloadPlan(snapshot) {
     [
       'Birikimli uzunluk her zincirde sıfırlanır.',
       'Plan dışı noktalar koordinatlarıyla listelenir.',
+    ],
+  )
+  table(
+    'AL',
+    'Alan ölçümleri',
+    'Brüt alan dış konturdan hesaplanır. Çakışan engeller yalnızca bir kez düşülür.',
+    ['Alan', 'Çevre (m)', 'Brüt (m²)', 'Engel ve hariç alan (m²)', 'Net (m²)'],
+    [35, 55, 55, 100, 55],
+    plots.map((p) => [
+      'A' + p.id,
+      ...[perimeter(p.rings, m.k), p.gross, p.excluded, p.usable].map((v) =>
+        n(v, 2),
+      ),
+    ]),
+    [
+      'Çevreye iç boşlukların kenarları dahildir.',
+      'Net alan geometrik ölçümdür.',
     ],
   )
   const objects = m.equipment.sort(

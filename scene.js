@@ -1197,9 +1197,9 @@ new ResizeObserver(() => {
   resize()
   refresh()
 }).observe(canvas)
-let onView
+const viewListeners = new Set()
 export function viewListener(fn) {
-  onView = fn
+  viewListeners.add(fn)
 }
 export function screenPoint([x, z]) {
   const p = new T.Vector3(x * land.scale.x, 0.3, z * land.scale.z).project(cam)
@@ -1224,7 +1224,7 @@ function frame(now = 0) {
   scale.style.width = m * unit + 'px'
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
-  onView?.(cam)
+  for (const fn of viewListeners) fn(cam)
   if (handleBox) positionHandles()
   if (nodes.length) positionVertices()
   badges.forEach((badge, i) => {

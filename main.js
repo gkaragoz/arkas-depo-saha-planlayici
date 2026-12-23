@@ -1,3 +1,5 @@
+import { createAreaTool } from './area-tool.js'
+import { validAreas } from './area-model.js'
 import { createRuler, validMeasures } from './ruler.js'
 import { stacks, transform, overlap, removeContainers } from './group.js'
 import { copyLane, snapshot } from './copy.js'
@@ -145,7 +147,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 7
+const revision = 8
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -183,6 +185,7 @@ let {
   bounds = striped,
   stages = regions,
   measures = [],
+  areas = [],
 } = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
@@ -213,14 +216,14 @@ const box = () => {
 }
 const valid = (b) =>
   [b.w, b.d, b.h].every((n) => Number.isFinite(n) && n >= 1 && n <= 50)
-const state = () => ({ B, k, sample, posts, bounds, stages, measures })
+const state = () => ({ B, k, sample, posts, bounds, stages, measures, areas })
 function notice(s) {
   clearTimeout(timer)
   el('notice').textContent = s
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample, posts, bounds, stages, measures } = q)
+  ;({ B, k, sample, posts, bounds, stages, measures, areas } = q)
   try {
     if (
       localStorage.getItem(store) !== lastSaved ||
@@ -257,6 +260,7 @@ function commit(
   nextBounds = bounds,
   nextStages = stages,
   nextMeasures = measures,
+  nextAreas = areas,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -275,6 +279,7 @@ function commit(
     bounds: nextBounds,
     stages: nextStages,
     measures: nextMeasures,
+    areas: nextAreas,
   })
 }
 function restore(a, b) {
@@ -282,10 +287,12 @@ function restore(a, b) {
   b.push(state())
   const previousScale = k
   const keepEditor = editingBounds,
-    keepRuler = ruler.active
+    keepRuler = ruler.active,
+    keepAreas = areaTool.active
   reset()
   editingBounds = keepEditor
   if (keepRuler) ruler.open()
+  if (keepAreas) areaTool.open(false)
   apply(a.pop())
   if (k !== previousScale) v.home(k)
 }
@@ -490,6 +497,18 @@ const ruler = createRuler(
   (next) => commit(B, k, sample, true, posts, bounds, stages, next),
   stop,
 )
+const areaTool = createAreaTool(
+  v,
+  state,
+  (next) => commit(B, k, sample, true, posts, bounds, stages, measures, next),
+  stop,
+)
+click('areaTool', () => {
+  const open = !areaTool.active
+  reset()
+  if (open) areaTool.open()
+  update()
+})
 click('ruler', () => {
   const open = !ruler.active
   reset()
@@ -498,6 +517,7 @@ click('ruler', () => {
 })
 function reset() {
   ruler.close()
+  areaTool.close()
   editingBounds = false
   selectedVertex = null
   lastRun = null
@@ -787,6 +807,7 @@ function update() {
   useBounds(bounds)
   if (mode || selected || multi || lighting || studio.active()) setObjects(true)
   ruler.sync()
+  areaTool.sync()
   const zones = stages.map((p) => Math.abs(metrics(p)[0]))
   const stageDifference = area(1) - zones.reduce((sum, n) => sum + n, 0)
   roads([])
@@ -803,7 +824,8 @@ function update() {
         : B
   obstacles = arr
   el('cursorNote').hidden = true
-  v.canvas.style.cursor = placing || ruler.active ? 'crosshair' : 'grab'
+  v.canvas.style.cursor =
+    placing || ruler.active || areaTool.active ? 'crosshair' : 'grab'
   v.draw(arr, k, new Set(group().map((a) => a.id)))
   v.origin(moving ? selected : null)
   const handles = selected && !many && !placing && !multi
@@ -999,7 +1021,10 @@ function update() {
             ? '<i data-lucide="move"></i>Konteyneri taşı'
             : '<i data-lucide="plus"></i>Sahaya yerleştir'
   el('grid').classList.toggle('on', placing)
-  el('select').classList.toggle('on', !placing && !multi && !ruler.active)
+  el('select').classList.toggle(
+    'on',
+    !placing && !multi && !ruler.active && !areaTool.active,
+  )
   el('hand').classList.toggle('on', hand)
   v.pan(hand)
   el('hint').innerHTML = placing
@@ -1318,7 +1343,7 @@ function blocked() {
   }
 }
 function start() {
-  if (lighting || ruler.active) reset()
+  if (lighting || ruler.active || areaTool.active) reset()
   if (mode) return cancel()
   hand = false
   multi = false
@@ -1436,7 +1461,7 @@ click('snap', () => {
   update()
 })
 click('multi', () => {
-  if (lighting || ruler.active) reset()
+  if (lighting || ruler.active || areaTool.active) reset()
   multi = !multi
   mode = ''
   v.previewGroup()
@@ -1477,7 +1502,7 @@ function setObjects(show) {
   icons()
 }
 click('objects', () => {
-  if (!ruler.active && !editingBounds) reset()
+  if (!ruler.active && !editingBounds && !areaTool.active) reset()
   setObjects(!objectsVisible)
   update()
 })
@@ -1579,7 +1604,8 @@ click('import', () => el('file').click())
 el('file').onchange = async (e) => {
   try {
     const q = JSON.parse(await e.target.files[0].text())
-    if (!validMeasures(q.measures ?? [])) throw Error()
+    if (!validMeasures(q.measures ?? []) || !validAreas(q.areas ?? []))
+      throw Error()
     const importedBounds = q.bounds ?? striped
     const importedStages = q.stages ?? regions
     if (
@@ -1641,6 +1667,7 @@ el('file').onchange = async (e) => {
       importedBounds,
       importedStages,
       q.measures ?? [],
+      q.areas ?? [],
     )
     v.home(k)
     dialog.close()
@@ -1866,7 +1893,7 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
-    if (ruler.active || !objectsVisible) return
+    if (ruler.active || areaTool.active || !objectsVisible) return
     if (
       studio.active() ||
       editingBounds ||
@@ -1910,6 +1937,7 @@ window.addEventListener('blur', () => {
   }
 })
 v.canvas.addEventListener('pointermove', (e) => {
+  if (areaTool.active) return areaTool.hover(e)
   if (ruler.active) return ruler.hover(e)
   if (editingBounds) return hoverEdge(e)
   if (studio.active()) return
@@ -1981,6 +2009,7 @@ v.canvas.addEventListener('pointermove', (e) => {
   }
 })
 v.canvas.addEventListener('pointerleave', (e) => {
+  if (areaTool.active) return areaTool.hover(null)
   if (ruler.active) return ruler.hover(null)
   if (
     !addVertex.contains(
@@ -2002,6 +2031,10 @@ v.canvas.addEventListener('pointerup', (e) => {
   if (!start || start.pointerId !== e.pointerId) return
   const moved =
     Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 5
+  if (areaTool.active) {
+    if (!moved && !e.button) areaTool.place(e)
+    return
+  }
   if (ruler.active) {
     if (!moved && !e.button) ruler.place(e)
     return
@@ -2099,10 +2132,10 @@ window.addEventListener('keydown', (e) => {
   )
     return
   if (
-    ruler.active &&
+    (ruler.active || areaTool.active) &&
     !((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase()))
   )
-    return ruler.key(e)
+    return areaTool.active ? areaTool.key(e) : ruler.key(e)
   if (editingBounds && e.key === 'Delete') {
     e.preventDefault()
     if (!e.repeat) deleteCorner()
