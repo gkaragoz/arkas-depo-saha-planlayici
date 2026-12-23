@@ -2,6 +2,20 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { outline, striped, area, slots, demo, fits, above } from './layout.js'
 import { metrics, zones, regions, perimeters } from './survey.js'
+import { defaultPosts, poleIssue, validPosts, yard } from './layout.js'
+test('Edited poles block scaled container footprints and respect exclusions', () => {
+  assert(validPosts(defaultPosts, 1))
+  assert(!validPosts([...defaultPosts, defaultPosts[0]], 1))
+  const k = 1.1,
+    pole = [55, 25, 8, 22],
+    box = { x: 55 * k, z: 25 * k, w: 6, d: 2.438 }
+  assert(!poleIssue(pole, defaultPosts, [], k))
+  assert(poleIssue(pole, defaultPosts, [box], k))
+  assert(poleIssue([116, 90, 10, 23], [], [], k))
+  assert(poleIssue([-4, 50, 10, 23], [], [], k))
+  assert(!fits(box, yard(k), [pole]))
+  assert(fits(box, yard(k), []))
+})
 test('Survey, independent subareas and scaling', () => {
   const [a, p] = metrics(outline)
   assert.equal(a.toFixed(2), '39518.60')

@@ -24,6 +24,9 @@
       </button>
       <div class="spacer"></div>
       <div id="tools">
+        <button id="lights" title="Aydınlatma direkleri">
+          <i data-lucide="lightbulb"></i><span>Direkler</span>
+        </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
         </button>
@@ -115,6 +118,28 @@
             <i data-lucide="chevron-up"></i>
           </button>
         </div>
+        <section id="postPanel" hidden>
+          <select id="postList" aria-label="Direk seç"></select>
+          <div id="postActions" hidden>
+            <p id="postInfo"></p>
+            <div class="actions">
+              <button id="postFocus"><i data-lucide="focus"></i>Odakla</button>
+              <button id="postMove"><i data-lucide="move"></i>Taşı</button>
+              <button id="postDelete"><i data-lucide="trash-2"></i>Sil</button>
+            </div>
+          </div>
+          <label id="heightRow"
+            >Yeni direk yüksekliği<select id="postHeight">
+              <option value="10">10 m</option>
+              <option value="8">8 m</option>
+            </select></label
+          >
+          <button class="primary" id="postAdd">
+            <i data-lucide="plus"></i>Direk ekle
+          </button>
+          <p id="postHelp"></p>
+          <button id="postClose">Konteynerlere dön</button>
+        </section>
         <div id="body">
           <div class="illustration">
             <svg viewBox="0 0 280 106" id="art"></svg>

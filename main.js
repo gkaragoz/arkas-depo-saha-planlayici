@@ -8,6 +8,7 @@ import './style.css'
 import {
   createIcons,
   MapPin,
+  Lightbulb,
   ChevronDown,
   CloudCheck,
   Undo2,
@@ -47,12 +48,24 @@ import {
   SkipForward,
 } from 'lucide'
 import * as v from './scene.js'
-import { slots, above, colors, demo, area, fits, yard } from './layout.js'
+import {
+  slots,
+  above,
+  colors,
+  demo,
+  area,
+  fits,
+  yard,
+  defaultPosts,
+  poleIssue,
+  validPosts,
+} from './layout.js'
 import { zones, stageNames, stageDifference } from './survey.js'
 const icons = () =>
   createIcons({
     icons: {
       MapPin,
+      Lightbulb,
       ChevronDown,
       CloudCheck,
       Undo2,
@@ -101,7 +114,15 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-let { B, k, sample } = JSON.parse(localStorage.getItem(store) || 'null') || {
+let lighting = false,
+  post = null,
+  postMode = ''
+let {
+  B,
+  k,
+  sample,
+  posts = defaultPosts,
+} = JSON.parse(localStorage.getItem(store) || 'null') || {
   B: demo(),
   k: 1,
   sample: true,
@@ -131,14 +152,14 @@ const box = () => {
 }
 const valid = (b) =>
   [b.w, b.d, b.h].every((n) => Number.isFinite(n) && n >= 1 && n <= 50)
-const state = () => ({ B, k, sample })
+const state = () => ({ B, k, sample, posts })
 function notice(s) {
   clearTimeout(timer)
   el('notice').textContent = s
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample } = q)
+  ;({ B, k, sample, posts } = q)
   try {
     localStorage.setItem(store, JSON.stringify(q))
   } catch {
@@ -146,7 +167,13 @@ function apply(q) {
   }
   update()
 }
-function commit(list, scale = k, example = false, keepPaths = false) {
+function commit(
+  list,
+  scale = k,
+  example = false,
+  keepPaths = false,
+  nextPosts = posts,
+) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
   if (selected) {
@@ -156,7 +183,7 @@ function commit(list, scale = k, example = false, keepPaths = false) {
   }
   if (history.length > 60) history.shift()
   future = []
-  apply({ B: list, k: scale, sample: example })
+  apply({ B: list, k: scale, sample: example, posts: nextPosts })
 }
 function restore(a, b) {
   if (!a.length) return
@@ -229,7 +256,16 @@ function nudge(x, z, rotate = false) {
   if (all.length === 1 && (selected.y || above(selected, B)))
     return notice('Tek parçayı ayırmak için üstteki konteyneri sürükleyin.')
   changeGroup(
-    transform(B, all, k, (x * step) / 1000, (z * step) / 1000, rotate),
+    transform(
+      B,
+      all,
+      k,
+      (x * step) / 1000,
+      (z * step) / 1000,
+      rotate,
+      0,
+      posts,
+    ),
   )
 }
 function groupDestination(e, show) {
@@ -238,7 +274,7 @@ function groupDestination(e, show) {
   const unit = snap ? step / 1000 : 0.001
   const dx = Math.round((p.x - selected.x) / unit) * unit,
     dz = Math.round((p.z - selected.z) / unit) * unit
-  const moved = transform(B, picked, k, dx, dz, false, gap())
+  const moved = transform(B, picked, k, dx, dz, false, gap(), posts)
   if (show)
     v.previewGroup(
       moved || picked.map((b) => ({ ...b, x: b.x + dx, z: b.z + dz })),
@@ -247,6 +283,10 @@ function groupDestination(e, show) {
   return moved
 }
 function reset() {
+  lighting = false
+  post = null
+  postMode = ''
+  v.previewPost()
   direct = false
   pressed = null
   draft = null
@@ -304,7 +344,7 @@ function update() {
   v.preview()
   targets =
     placing && !batch && valid(b) && gap() >= 0 && gap() <= 50
-      ? slots(b, arr, gap(), k, anchor)
+      ? slots(b, arr, gap(), k, anchor, posts)
       : []
   v.showSlots(snap && !alt ? targets : targets.filter((a) => a.y))
   v.refresh()
@@ -390,7 +430,18 @@ function update() {
       if (!Number.isFinite(x) || !Number.isFinite(z))
         return notice('X ve Z için metre cinsinden bir değer girin.')
       if (selected.y || above(selected, B) || mode || many) return
-      changeGroup(transform(B, [selected], k, x - selected.x, z - selected.z))
+      changeGroup(
+        transform(
+          B,
+          [selected],
+          k,
+          x - selected.x,
+          z - selected.z,
+          false,
+          0,
+          posts,
+        ),
+      )
     })
     el('coordinates').onkeydown = (e) => {
       if (e.key === 'Enter') el('setPos').click()
@@ -503,8 +554,102 @@ function update() {
   el('saved').innerHTML =
     '<i data-lucide="cloud-check"></i>' +
     (sample ? 'Örnek plan' : 'Yerel kayıt')
+  renderLights()
   icons()
 }
+function openLights(chosen = null, action = '') {
+  reset()
+  lighting = true
+  post = chosen
+  postMode = action
+  $('aside').classList.toggle('closed', !!action && innerWidth <= 760)
+  update()
+}
+function renderLights() {
+  el('clearAll').hidden = lighting
+  v.drawPosts(posts, post, lighting)
+  el('body').hidden = lighting
+  el('postPanel').hidden = !lighting
+  el('lights').classList.toggle('chosen', lighting)
+  el('lights').setAttribute('aria-pressed', lighting)
+  $('.heading em').innerHTML = lighting
+    ? '<i data-lucide="lightbulb"></i>'
+    : '<i data-lucide="package-plus"></i>'
+  if (!lighting) return
+  $('h2').textContent =
+    postMode === 'add'
+      ? 'Direk ekle'
+      : post
+        ? 'Direk #' + post[3]
+        : 'Aydınlatma'
+  el('postList').replaceChildren(
+    new Option('Direk seç · ' + posts.length + ' adet', ''),
+    ...posts.map(
+      (a) => new Option('Direk #' + a[3] + ' · ' + a[2] + ' m', a[3]),
+    ),
+  )
+  el('postList').value = post?.[3] ?? ''
+  el('postActions').hidden = !post || !!postMode
+  if (post)
+    el('postInfo').textContent =
+      'X ' + fmt(post[0] * k) + ' m · Z ' + fmt(post[1] * k) + ' m'
+  el('heightRow').hidden = postMode === 'move'
+  el('postAdd').innerHTML = postMode
+    ? '<i data-lucide="x"></i>İptal · Esc'
+    : '<i data-lucide="plus"></i>Direk ekle'
+  el('postHelp').textContent = postMode
+    ? 'Yeni konumu seçin. Yeşil önizleme uygun, kırmızı önizleme engelli konumu gösterir.'
+    : 'Taşımak veya silmek için haritadaki numaraya tıklayın ya da listeden bir direk seçin.'
+  el('hint').textContent = postMode
+    ? 'Konum seçin · Esc ile iptal'
+    : 'Direk seçin · Del ile silin · Ctrl+Z ile geri alın'
+  v.canvas.style.cursor = postMode ? 'crosshair' : 'grab'
+}
+function savePost(next) {
+  const message = next ? (post ? ' taşındı' : ' eklendi') : ' silindi'
+  const id = (next || post)[3]
+  const list = post ? posts.filter((a) => a !== post) : posts
+  reset()
+  lighting = true
+  post = next
+  $('aside').classList.remove('closed')
+  commit(B, k, false, false, next ? [...list, next] : list)
+  notice('Direk #' + id + message + ' · Ctrl+Z ile geri al')
+}
+function pointPost(e, place) {
+  const point = v.floorPoint(e)
+  if (!point) return v.previewPost()
+  const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
+  const next = [
+    Math.round(point.x * 1000) / 1000 / k,
+    Math.round(point.z * 1000) / 1000 / k,
+    post?.[2] ?? Number(el('postHeight').value),
+    id,
+  ]
+  const issue = poleIssue(
+    next,
+    posts.filter((a) => a !== post),
+    B,
+    k,
+  )
+  if (place) return issue ? notice(issue) : savePost(next)
+  v.previewPost(next, k, !issue)
+  tip(
+    e,
+    issue || fmt(point.x) + ' m · ' + fmt(point.z) + ' m',
+    issue ? 'invalid' : 'valid',
+  )
+}
+click('lights', () => (lighting ? stop() : openLights()))
+click('postClose', stop)
+click('postAdd', () => (postMode ? openLights(post) : openLights(null, 'add')))
+click('postMove', () => openLights(post, 'move'))
+click('postFocus', () =>
+  v.home(k, false, { x: post[0] * k, y: 3, z: post[1] * k }),
+)
+click('postDelete', () => savePost(null))
+el('postList').onchange = (e) =>
+  openLights(posts.find((a) => a[3] === Number(e.target.value)))
 function nextId() {
   return B.reduce((s, b) => Math.max(s, b.id), 0) + 1
 }
@@ -515,6 +660,7 @@ function blocked() {
   }
 }
 function start() {
+  if (lighting) reset()
   if (mode) return cancel()
   hand = false
   multi = false
@@ -608,7 +754,7 @@ function gapChanged() {
     gap() <= 20
   ) {
     const target = group()
-    const result = respace(B, target, gap(), gap(), k)
+    const result = respace(B, target, gap(), gap(), k, posts)
     if (result) {
       if (selected) {
         picked = picked.map((b) => result[B.indexOf(b)])
@@ -632,6 +778,7 @@ click('snap', () => {
   update()
 })
 click('multi', () => {
+  if (lighting) reset()
   multi = !multi
   mode = ''
   v.previewGroup()
@@ -690,7 +837,13 @@ click('close', () => dialog.close())
 for (const id of ['empty', 'sample'])
   click(id, () => {
     reset()
-    commit(id === 'empty' ? [] : demo(), 1, id === 'sample')
+    commit(
+      id === 'empty' ? [] : demo(),
+      1,
+      id === 'sample',
+      false,
+      id === 'sample' ? defaultPosts : posts,
+    )
     dialog.close()
     v.home(1)
   })
@@ -719,6 +872,8 @@ click('import', () => el('file').click())
 el('file').onchange = async (e) => {
   try {
     const q = JSON.parse(await e.target.files[0].text())
+    const importedPosts = q.posts === undefined ? defaultPosts : q.posts
+    if (!validPosts(importedPosts, q.k)) throw Error()
     if (
       !(q.k >= 0.8 && q.k <= 1.2 && Number.isFinite(q.k)) ||
       !Array.isArray(q.B) ||
@@ -732,7 +887,7 @@ el('file').onchange = async (e) => {
         ![a.x, a.z, a.y].every(Number.isFinite) ||
         !Number.isSafeInteger(a.id) ||
         !/^#[0-9a-f]{6}$/i.test(a.color) ||
-        !fits(a, yard(q.k)) ||
+        !fits(a, yard(q.k), importedPosts) ||
         list.some((b) => b.id === a.id || overlap(a, b, 0)) ||
         (a.y && !list.some((b) => above(b, [a])))
       )
@@ -757,7 +912,7 @@ el('file').onchange = async (e) => {
               a.departure >= b.departure,
           )),
     )
-    commit(records, q.k, false, scheduleValid)
+    commit(records, q.k, false, scheduleValid, importedPosts)
     v.home(k)
     dialog.close()
   } catch {
@@ -783,6 +938,7 @@ function rotateDraft() {
 function target(e) {
   const b = v.hit(e, false)
   return placement({
+    posts,
     point: v.floorPoint(e),
     shape: draft || selected || box(),
     boxes: obstacles,
@@ -848,7 +1004,7 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
-    if (studio.active() || mode || e.button || hand) return
+    if (studio.active() || lighting || mode || e.button || hand) return
     if (multi || e.shiftKey) {
       drag = e
     } else {
@@ -882,6 +1038,16 @@ window.addEventListener('blur', () => {
 })
 v.canvas.addEventListener('pointermove', (e) => {
   if (studio.active()) return
+  if (lighting) {
+    if (e.buttons) {
+      v.previewPost()
+      el('cursorNote').hidden = true
+      return
+    }
+    if (postMode) return pointPost(e, false)
+    v.canvas.style.cursor = v.hitPost(e, true) ? 'pointer' : 'grab'
+    return
+  }
   if (drag) {
     const m = el('marquee')
     m.hidden = false
@@ -922,7 +1088,9 @@ v.canvas.addEventListener('pointermove', (e) => {
   }
   if (!hand && !multi && e.pointerType === 'mouse') {
     const b = v.hit(e, false)
-    v.canvas.style.cursor = b ? 'pointer' : 'grab'
+    const lamp = !b && v.hitPost(e, false)
+    v.canvas.style.cursor = b || lamp ? 'pointer' : 'grab'
+    if (lamp) return tip(e, 'Direk #' + lamp[3] + ' · Seç', 'inspect')
     if (b)
       tip(
         e,
@@ -933,6 +1101,7 @@ v.canvas.addEventListener('pointermove', (e) => {
   }
 })
 v.canvas.addEventListener('pointerleave', () => {
+  v.previewPost()
   el('cursorNote').hidden = true
   lastPointer = null
   if (studio.active() || direct) return
@@ -949,6 +1118,11 @@ v.canvas.addEventListener('pointerup', (e) => {
   if (studio.active()) {
     if (!e.button && !moved) studio.pickPoint(e)
     return
+  }
+  if (lighting) {
+    if (moved || e.button) return
+    if (postMode) return pointPost(e, true)
+    return openLights(v.hitPost(e, true))
   }
   if (drag) {
     const keep = multi
@@ -980,6 +1154,8 @@ v.canvas.addEventListener('pointerup', (e) => {
   if (e.button || moved || hand) return
   if (!mode) {
     const b = hit || v.hit(e)
+    const lamp = !b && v.hitPost(e, false)
+    if (lamp) return openLights(lamp)
     reset()
     selected = b
     if (b) $('aside').classList.remove('closed')
@@ -1020,7 +1196,13 @@ window.addEventListener('keydown', (e) => {
     if (B.length) selectMany(B)
     return
   }
+  if (lighting && e.key === 'Delete' && post && !postMode && !e.repeat) {
+    e.preventDefault()
+    savePost(null)
+    return
+  }
   if (e.key === 'Escape') {
+    if (postMode) return openLights(post)
     down = null
     endDrag()
     cancel()
@@ -1067,7 +1249,7 @@ function trafficIcon(active) {
 }
 trafficIcon(true)
 studio.setup({
-  read: () => ({ B, k }),
+  read: () => ({ B, k, posts }),
   update,
   stop,
   icons,

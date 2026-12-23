@@ -8,7 +8,7 @@ export function conflict(a, b, gx = 0, gz = gx) {
 }
 const key = (b) => [b.x.toFixed(5), b.z.toFixed(5)].join(':')
 // Preserve missing bays and separate lots when changing the spacings.
-export function respace(B, selected, gx, gz, k) {
+export function respace(B, selected, gx, gz, k, posts) {
   const set = new Set(stacks(B, selected)),
     lots = new Map(),
     p = yard(k)
@@ -48,7 +48,7 @@ export function respace(B, selected, gx, gz, k) {
       candidates.every((b) => {
         if (b.y) return true
         const q = { ...b, x: b.x + dx, z: b.z + dz }
-        return fits(q, p) && !fixed.some((a) => conflict(a, q))
+        return fits(q, p, posts) && !fixed.some((a) => conflict(a, q))
       })
     if (!works(0, 0)) {
       if (!String(id).startsWith('demo-')) return

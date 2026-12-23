@@ -2,6 +2,8 @@
 
 [Planlayıcıyı aç](https://gkaragoz.github.io/arkas-depo-saha-planlayici/)
 
+**Direkler** panelinden veya haritadan bir aydınlatma direği seçin. **Taşı** ile yeni konuma tıklayın, **Sil** veya **Del** ile kaldırın. Yeni direk için 8 ya da 10 m seçip **Direk ekle** ile sahaya tıklayın. Ctrl+Z değişikliği geri alır. Direkler planla kaydedilir. Eski planlarda varsayılan 21 direk kullanılır. Konteynerleri topluca silmek direkleri korur.
+
 Three.js ile hazırlanmış, tarayıcıda çalışan bir yerleşim taslağı. İlk açılıştaki renkli konteynerler örnektir. **Kartepe Depo → Boş plan oluştur** ile temiz bir saha açılır. Veriler tarayıcıda tutulur. JSON dışa ve içe aktarma ile planı başka cihaza taşıyabilirsiniz.
 
 ## Kullanım

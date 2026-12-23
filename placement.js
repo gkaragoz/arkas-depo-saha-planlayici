@@ -3,6 +3,7 @@ import { overlap } from './group.js'
 
 // The preview and the final click must use the same collision checks.
 export function placement({
+  posts = poles,
   point,
   shape,
   boxes,
@@ -53,14 +54,14 @@ export function placement({
     if (best) return { q: best, ok: true, label: 'Hizalı' }
   }
   if (
-    poles.some(
+    posts.some(
       ([x, z]) =>
         Math.abs(q.x - x * k) < q.w / 2 + 0.32 * k &&
         Math.abs(q.z - z * k) < q.d / 2 + 0.32 * k,
     )
   )
     return { q, reason: 'Aydınlatma direği' }
-  if (!fits(q, yard(k))) return { q, reason: 'Yerleşim sınırı dışında' }
+  if (!fits(q, yard(k), posts)) return { q, reason: 'Yerleşim sınırı dışında' }
   const collision = boxes.find((a) => !a.y && overlap(q, a, gap))
   if (collision)
     return {

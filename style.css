@@ -984,6 +984,75 @@ aside.editing #art {
 #tools {
   margin-right: 12px;
 }
+.closed #postPanel,
+.planning #tools #lights {
+  display: none;
+}
+#postPanel:not([hidden]) {
+  display: grid;
+  gap: 16px;
+}
+#postPanel select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 10px;
+}
+#heightRow:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#postPanel p {
+  font-size: 12px;
+  color: #63738d;
+  line-height: 1.55;
+  margin: 0;
+}
+#postActions .actions {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0 0;
+}
+#postDelete {
+  color: #cc3348;
+}
+#postPanel button {
+  justify-content: center;
+  gap: 6px;
+}
+#postAdd {
+  height: 42px;
+}
+#postClose {
+  color: #245adc;
+}
+.lampBadge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font:
+    600 10px/19px Inter,
+    sans-serif;
+  text-align: center;
+  min-width: 21px;
+  border-radius: 12px;
+  border: 1px solid white;
+  background: #243655;
+  color: white;
+  box-shadow: 0 2px 5px #22334945;
+}
+.lampBadge.active {
+  background: #175aff;
+  box-shadow: 0 0 0 4px #175aff50;
+  z-index: 1;
+}
+@media (max-width: 480px) {
+  header #project svg {
+    display: none;
+  }
+}
 @media (max-height: 840px) {
   aside.editing .illustration {
     display: none;

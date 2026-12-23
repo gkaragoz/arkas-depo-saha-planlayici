@@ -13,7 +13,7 @@ function inside(x, z, p) {
 
 // 1 m graph. Each edge is covered by the union of the endpoint
 // rectangles expanded an extra half metre in each direction.
-export function network(o, fixed, k) {
+export function network(o, fixed, k, posts = poles) {
   const vertical = o.t.w < o.t.d
   const cross = Math.max(o.t.w, o.t.d) + 0.8
   const w = vertical ? o.lane : cross,
@@ -50,7 +50,7 @@ export function network(o, fixed, k) {
   for (const [x, z] of boundary) obstacle(base, { x, z, w: 0, d: 0 })
   const obstacles = [
     ...fixed.filter((b) => !b.y),
-    ...poles.map(([x, z]) => ({
+    ...posts.map(([x, z]) => ({
       x: x * k,
       z: z * k,
       w: 0.64 * k,
@@ -116,7 +116,7 @@ export function network(o, fixed, k) {
 }
 // Rebuild routes after edits or import. A stack with no accessible side
 // remains on the ground throughout playback and blocks other routes.
-export function accessible(list, k) {
+export function accessible(list, k, posts) {
   const ground = list.filter((b) => !b.y),
     profiles = new Map(),
     routes = new Map()
@@ -146,6 +146,7 @@ export function accessible(list, k) {
       o,
       ground.filter((a) => !keep.has(a)),
       k,
+      posts,
     )
     for (const sign of [1, -1]) {
       const options = o.bays.map((b) => {

@@ -32,7 +32,7 @@ export function stacks(B, selection) {
   const columns = new Set(selection.map((b) => [b.x, b.z].join(',')))
   return B.filter((b) => columns.has([b.x, b.z].join(',')))
 }
-export function transform(B, picked, k, dx, dz, rotate = false, g = 0) {
+export function transform(B, picked, k, dx, dz, rotate = false, g = 0, posts) {
   if (!picked.length || ![dx, dz, g].every(Number.isFinite) || g < 0) return
   const selected = new Set(picked)
   const fixed = B.filter((b) => !selected.has(b) && !b.y)
@@ -48,7 +48,8 @@ export function transform(B, picked, k, dx, dz, rotate = false, g = 0) {
   )
   if (
     moved.some(
-      (b) => !b.y && (!fits(b, p) || fixed.some((a) => overlap(a, b, g))),
+      (b) =>
+        !b.y && (!fits(b, p, posts) || fixed.some((a) => overlap(a, b, g))),
     )
   )
     return

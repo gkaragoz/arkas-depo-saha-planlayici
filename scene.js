@@ -2,7 +2,7 @@ import { traffic } from './traffic.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { regions } from './survey.js'
-import { outline, striped, poles } from './layout.js'
+import { outline, striped } from './layout.js'
 export const renderer = new T.WebGLRenderer({
   antialias: true,
   preserveDrawingBuffer: true,
@@ -381,16 +381,88 @@ for (let i = 0; i < 12; i++) {
   box(x + 5.9, 1.5, 153, 2, 2.6, 2.5, i % 2 ? 0x3a70e8 : 0xfb8157)
   for (let j of [-4, 3, 5.9]) box(x + j, 0.6, 153, 1.3, 1.2, 2.6, 0x475672)
 }
-for (let i = 0; i < 12; i++) {
-  let x = 6 + i * 12
-  box(x, 4, -4, 0.28, 8, 0.28, 0x70819f)
-  box(x, 8, -4, 2, 0.3, 1, 0xf9fbff)
+const lamps = new T.Group()
+land.add(lamps)
+let lampList = [],
+  badges = []
+export function drawPosts(posts, selected, editing) {
+  clear(lamps)
+  badges.forEach((b) => b.remove())
+  badges = []
+  lampList = posts
+  for (const post of posts) {
+    const [x, z, h, id] = post
+    const active = post === selected
+    box(x, h / 2, z, 0.36, h, 0.36, active ? 0x175aff : 0x566681)
+    box(x, h, z, 2.6, 0.35, 0.65, active ? 0x175aff : 0x344967)
+    box(x, h + 0.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
+    box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
+    if (editing) {
+      const badge = document.createElement('span')
+      badge.textContent = id
+      badge.className = 'lampBadge' + (active ? ' active' : '')
+      canvas.parentElement.append(badge)
+      badges.push(badge)
+    }
+  }
+  flush(lamps)
+  refresh()
 }
-for (const [x, z] of poles) {
-  box(x, 5, z, 0.36, 10, 0.36, 0x566681)
-  box(x, 10, z, 2.6, 0.35, 0.65, 0x344967)
-  box(x, 10.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
-  box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
+function lampPoint([x, z, h], base = false) {
+  return new T.Vector3(
+    x * land.scale.x,
+    base ? 0.3 : h,
+    z * land.scale.x,
+  ).project(cam)
+}
+export function hitPost(e, editing) {
+  const r = canvas.getBoundingClientRect()
+  let nearest,
+    limit = editing ? 12 : 5
+  for (const post of lampList) {
+    const a = lampPoint(post),
+      b = lampPoint(post, true)
+    if (Math.abs(a.z) > 1) continue
+    const dx = ((b.x - a.x) * r.width) / 2,
+      dy = ((a.y - b.y) * r.height) / 2
+    const x = e.clientX - r.left - ((1 + a.x) * r.width) / 2,
+      y = e.clientY - r.top - ((1 - a.y) * r.height) / 2
+    const t = T.MathUtils.clamp(
+      (x * dx + y * dy) / (dx * dx + dy * dy || 1),
+      0,
+      1,
+    )
+    const d = Math.hypot(x - t * dx, y - t * dy)
+    if (d < limit) {
+      limit = d
+      nearest = post
+    }
+  }
+  return nearest
+}
+const ghostLamp = new T.Group()
+const tint = new T.MeshBasicMaterial({ transparent: true, opacity: 0.82 })
+for (const [y, w, h, d] of [
+  [0.5, 0.45, 1, 0.45],
+  [1, 2.6, 0.05, 0.75],
+  [0.04, 1.3, 0.06, 1.3],
+]) {
+  const mesh = new T.Mesh(cube, tint)
+  mesh.position.y = y
+  mesh.scale.set(w, h, d)
+  ghostLamp.add(mesh)
+}
+scene.add(ghostLamp)
+ghostLamp.visible = false
+export function previewPost(post, k, ok) {
+  ghostLamp.visible = !!post
+  if (post) {
+    const [x, z, h] = post
+    ghostLamp.scale.set(k, h, k)
+    ghostLamp.position.set(x * k, 0, z * k)
+    tint.color.set(ok ? 0x00bd85 : 0xe43447)
+  }
+  refresh()
 }
 let seed = 31
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -718,6 +790,12 @@ function frame(now = 0) {
   scale.style.width = m * unit + 'px'
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
+  badges.forEach((badge, i) => {
+    const p = lampPoint(lampList[i])
+    badge.hidden = Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1
+    badge.style.left = (1 + p.x) * 50 + '%'
+    badge.style.top = (1 - p.y) * 50 + '%'
+  })
   stageLabels.forEach(({ label }, i) => {
     label.hidden = !areas.visible
     if (label.hidden) return

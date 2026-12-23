@@ -24,6 +24,60 @@ export const poles = [
   [266, 140],
   [284, 192],
 ]
+// Positions are stored in site coordinates, so a scale change keeps each
+// lamp aligned with the yard. Height and the stable ID are independent.
+export const defaultPosts = [
+  ...poles.map(([x, z], i) => [x, z, 10, i + 1]),
+  ...Array.from({ length: 12 }, (_, i) => [6 + i * 12, -4, 8, i + 10]),
+]
+export function poleIssue([x, z, h, id], posts, boxes, k) {
+  if (
+    ![x, z].every(Number.isFinite) ||
+    ![8, 10].includes(h) ||
+    !Number.isSafeInteger(id) ||
+    id < 1
+  )
+    return 'Geçersiz direk'
+  const edge = x >= 1 && x <= 150 && z >= -7 && z <= 0
+  if (
+    !edge &&
+    ![-0.32, 0.32].every((dx) =>
+      [-0.32, 0.32].every((dz) => inside(x + dx, z + dz, outline)),
+    )
+  )
+    return 'Saha sınırı dışında'
+  if (
+    (Math.abs(x - 116) < 1.82 && Math.abs(z - 110) < 47.32) ||
+    (Math.abs(x - 29) < 24.82 && Math.abs(z - 1.3) < 1.32)
+  )
+    return 'Yaya yolu'
+  if (Math.abs(x - 374) < 7.32 && Math.abs(z - 178) < 7.82)
+    return 'Giriş binası'
+  if (posts.some(([u, v]) => Math.abs(x - u) < 2.6 && Math.abs(z - v) < 1))
+    return 'Başka bir direkle çakışıyor'
+  if (
+    boxes.some(
+      (b) =>
+        Math.abs(x * k - b.x) < b.w / 2 + 0.32 * k &&
+        Math.abs(z * k - b.z) < b.d / 2 + 0.32 * k,
+    )
+  )
+    return 'Konteynerle çakışıyor'
+  return ''
+}
+export function validPosts(list, k) {
+  if (
+    !Array.isArray(list) ||
+    new Set(list.map((a) => a?.[3])).size !== list.length
+  )
+    return false
+  return list.every(
+    (a, i) =>
+      Array.isArray(a) &&
+      a.length === 4 &&
+      !poleIssue(a, list.slice(0, i), [], k),
+  )
+}
 export const colors = [
   '#2864ec',
   '#fa783e',
@@ -52,14 +106,14 @@ function inside(x, z, p) {
   }
   return c
 }
-export function fits({ x, z, w, d }, p) {
+export function fits({ x, z, w, d }, p, posts = poles) {
   const a = x - w / 2,
     b = x + w / 2,
     c = z - d / 2,
     e = z + d / 2
   const k = p[0][0] / 4
   return (
-    !poles.some(
+    !posts.some(
       ([X, Z]) =>
         Math.abs(x - X * k) < w / 2 + 0.32 * k &&
         Math.abs(z - Z * k) < d / 2 + 0.32 * k,
@@ -72,7 +126,7 @@ const same = (a, b) =>
   ['x', 'z', 'w', 'd'].every((key) => Math.abs(a[key] - b[key]) < 1e-6)
 export const above = (a, B) =>
   B.find((b) => same(a, b) && Math.abs(b.y - a.y - a.h) < 1e-6)
-export function slots(t, B, g, k, anchor) {
+export function slots(t, B, g, k, anchor, posts) {
   const p = yard(k),
     list = [],
     seen = new Set(),
@@ -85,7 +139,7 @@ export function slots(t, B, g, k, anchor) {
     const q = { ...t, x, z, y }
     if (
       !y &&
-      (!fits(q, p) ||
+      (!fits(q, p, posts) ||
         B.some(
           (b) =>
             !b.y &&

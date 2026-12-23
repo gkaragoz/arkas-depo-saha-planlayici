@@ -2,7 +2,7 @@ import * as v from './scene.js'
 import { roads, animate, vehiclePosition } from './operations.js'
 import { accessible } from './routes.js'
 import { dated, events } from './planning.js'
-import { area, demo as example } from './layout.js'
+import { area, demo as example, fits, yard } from './layout.js'
 import './studio.css'
 const el = (id) => document.getElementById(id)
 const pane = el('studio'),
@@ -130,9 +130,16 @@ function story(demo) {
       x: b.x * source.k,
       z: b.z * source.k,
     }))
-    items = dated(accessible(base, source.k), options)
+    items = dated(
+      accessible(
+        base.filter((b) => fits(b, yard(source.k), source.posts)),
+        source.k,
+        source.posts,
+      ),
+      options,
+    )
   } else {
-    items = accessible(original, source.k)
+    items = accessible(original, source.k, source.posts)
     if (
       items.some(
         (b) => !Number.isFinite(b.arrival) || !Number.isFinite(b.departure),
