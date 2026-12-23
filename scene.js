@@ -542,6 +542,10 @@ function rotatedParts(x, z, a = 0) {
       -a,
     )
 }
+export function showTimings(numbers) {
+  sceneLabels.timings(numbers)
+  refresh()
+}
 export function drawPosts(posts, selected, editing, labels = {}) {
   clear(lamps)
   const badges = []
@@ -740,6 +744,7 @@ export function drawPosts(posts, selected, editing, labels = {}) {
           large: '⚡',
         }[post[4]] || ''
       badges.push({
+        key: 'post:' + id,
         text: labels[id] || prefix + id,
         active,
         code: !labels[id],

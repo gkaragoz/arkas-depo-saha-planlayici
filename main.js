@@ -1,3 +1,5 @@
+import { managePresentation } from './presentation.js'
+import { timingMap } from './cue-list.js'
 import { createAreaTool } from './area-tool.js'
 import { validAreas, closest, dist } from './area-model.js'
 import { createRuler, validMeasures, normalizeLabels } from './ruler.js'
@@ -18,6 +20,7 @@ import {
   Building,
   Route,
   Fence,
+  ListOrdered,
   Lightbulb,
   ChevronDown,
   CloudCheck,
@@ -95,6 +98,7 @@ const icons = () =>
       Building,
       Route,
       Fence,
+      ListOrdered,
       Lightbulb,
       ChevronDown,
       CloudCheck,
@@ -152,7 +156,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 12
+const revision = 13
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -193,6 +197,7 @@ let {
   measureLabels = [],
   areas = [],
   postLabels = {},
+  presentation = null,
 } = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
@@ -234,6 +239,7 @@ const state = () => ({
   measureLabels,
   areas,
   postLabels,
+  presentation,
 })
 function notice(s) {
   clearTimeout(timer)
@@ -252,6 +258,7 @@ function apply(q) {
     measureLabels,
     areas,
     postLabels,
+    presentation,
   } = q)
   try {
     if (
@@ -292,6 +299,7 @@ function commit(
   nextAreas = areas,
   nextLabels = postLabels,
   nextMeasureLabels = measureLabels,
+  nextPresentation = presentation,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -312,6 +320,7 @@ function commit(
     measures: nextMeasures,
     measureLabels: nextMeasureLabels,
     areas: nextAreas,
+    presentation: nextPresentation,
     postLabels: Object.fromEntries(
       nextPosts
         .filter(
@@ -531,6 +540,9 @@ function groupDestination(e, show) {
     )
   return moved
 }
+let displayTimings = new Map()
+const timingPrefix = (key) =>
+  displayTimings.has(key) ? displayTimings.get(key) + '  |  ' : ''
 const ruler = createRuler(
   v,
   state,
@@ -549,12 +561,14 @@ const ruler = createRuler(
       labels,
     ),
   stop,
+  timingPrefix,
 )
 const areaTool = createAreaTool(
   v,
   state,
   (next) => commit(B, k, sample, true, posts, bounds, stages, measures, next),
   stop,
+  timingPrefix,
 )
 click('areaTool', () => {
   const open = !areaTool.active
@@ -1114,6 +1128,8 @@ function update() {
     (sample ? 'Örnek plan' : 'Yerel kayıt')
   if (saveError) el('saved').textContent = 'Kaydedilemedi'
   renderLights()
+  displayTimings = timingMap(state())
+  v.showTimings(displayTimings)
   renderBounds()
   icons()
 }
@@ -1887,6 +1903,7 @@ el('file').onchange = async (e) => {
       q.areas ?? [],
       q.postLabels ?? {},
       normalizeLabels(q.measures ?? [], q.measureLabels),
+      q.presentation ?? null,
     )
     v.home(k)
     dialog.close()
@@ -2331,7 +2348,8 @@ window.addEventListener('keyup', (e) => {
 })
 
 window.addEventListener('keydown', (e) => {
-  if (document.querySelector('#filmDialog[open]')) return
+  if (document.querySelector('#filmDialog[open],#presentationManager[open]'))
+    return
   if (studio.active()) return
   if (vertexDrag) {
     if (e.key === 'Escape') finishVertex(false)
@@ -2471,10 +2489,31 @@ studio.setup({
   },
 })
 
+function savePresentation(next) {
+  commit(
+    B,
+    k,
+    sample,
+    true,
+    posts,
+    bounds,
+    stages,
+    measures,
+    areas,
+    postLabels,
+    measureLabels,
+    next,
+  )
+  if (!saveError) notice('Sunum sırası ve süreler kaydedildi')
+}
+click('manageFilm', () => {
+  studio.closeStudio()
+  managePresentation(state(), savePresentation)
+})
 click('film', async () => {
   studio.closeStudio()
   const { openFilm } = await import('./film.js')
-  openFilm(structuredClone(state()))
+  openFilm(structuredClone(state()), savePresentation)
 })
 click('traffic', () => trafficIcon(v.toggleTraffic()))
 v.home(k)

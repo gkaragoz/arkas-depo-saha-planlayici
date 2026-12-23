@@ -52,3 +52,17 @@ test('Guided mode assembles neighboring stacks at once and pauses for measuremen
   assert.equal(frameAt(f, t + 220).lift, 0)
   assert.equal(frameAt(f, t + 336).count, 4)
 })
+test('Two captions on one stack build it once and preserve unlabelled cargo', () => {
+  const B = demo()
+  B[0] = { ...B[0], stackLabel: 'Grup', label: 'Tekil' }
+  const items = [{ key: 'box:' + B[0].id, seconds: 2.5 }]
+  const f = filmPlan({ B, k: 1, presentation: { items } })
+  const [first, second] = f.chapters.filter((c) => c.cue)
+  assert.equal(first.cue.text, 'Tekil')
+  assert.equal(first.end - first.reveal, 60)
+  assert.equal(second.cue.text, 'Grup')
+  assert.equal(second.end - second.reveal, 96)
+  assert.equal(second.build, null)
+  assert.equal(f.boxes.length, B.length)
+  assert.deepEqual(new Set(f.boxes.map((b) => b.item.id)), new Set(B.map((b) => b.id)))
+})

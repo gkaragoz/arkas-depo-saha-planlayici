@@ -1,3 +1,4 @@
+import { managePresentation } from './presentation.js'
 import { filmPlan, fps } from './film-model.js'
 import { filmView } from './film-view.js'
 import { encodeMP4 } from './film-encode.js'
@@ -7,13 +8,13 @@ const time = (n) =>
   [Math.floor(n / fps / 60), Math.floor(n / fps) % 60]
     .map((a) => String(a).padStart(2, '0'))
     .join(':')
-export function openFilm(current) {
+export function openFilm(current, onSettings) {
   if (document.getElementById('filmDialog')) return
   const dialog = document.createElement('dialog')
   dialog.id = 'filmDialog'
   dialog.innerHTML = `<header><b>Etap sunumu</b><button id="useCurrent">Mevcut plan</button><button id="filmImport">JSON seç</button><input type="file" id="filmFile" accept=".json" hidden>
- <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="0" selected>Perspektif sunum · 14 sn/grup</option><option value="4">Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
- <button class="primary" id="filmSave">MP4 indir</button><button id="filmExit" aria-label="Sunumu kapat">✕</button></header>
+ <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="0" selected>Perspektif · Grup yerleşimi</option><option value="4">Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
+ <button id="filmManage">Sunum yönetimi</button><button class="primary" id="filmSave">MP4 indir</button><button id="filmExit" aria-label="Sunumu kapat">✕</button></header>
  <canvas id="filmScreen" width="1280" height="720"></canvas>
  <section><div id="filmChapters"></div>
  <div class="filmControls"><select id="filmGroup" aria-label="İstif grubuna git"></select><button id="filmPlay">▶ Oynat</button><output id="filmTime"></output><input id="filmSeek" type="range" min="0" value="0" aria-label="Video zaman çizelgesi"><button id="filmPrev" title="Önceki kare">‹</button><button id="filmNext" title="Sonraki kare">›</button></div>
@@ -53,7 +54,7 @@ export function openFilm(current) {
           film.chapters[i].start <= frame && frame < film.chapters[i].end,
         ),
       )
-    if (film.guided)
+    if (film.guided || film.cues.length)
       el('filmGroup').value =
         Array.from(el('filmGroup').options).find(
           (o) => +o.value <= frame && frame < +o.dataset.end,
@@ -81,14 +82,19 @@ export function openFilm(current) {
   function describe() {
     status.textContent =
       (film.guided
-        ? film.zones.reduce((n, z) => n + z.groups.length, 0) + ' grup · '
+        ? film.chapters.reduce(
+            (n, c) => n + (c.zone?.groups?.length ?? 0) + (c.build ? 1 : 0),
+            0,
+          ) + ' grup · '
         : '') +
+      film.cues.length +
+      ' gösterim · ' +
       film.boxes.length +
       ' kayıt · ' +
       film.m.stacks.length +
       ' istif konumu · ' +
       film.overlapsCount +
-      ' çakışan kayıt · Sunum planı değiştirmez. MP4 720p / 24 kare/sn.'
+      ' çakışan kayıt · MP4 720p / 24 kare/sn.'
   }
   async function load(data, name) {
     pause()
@@ -104,10 +110,19 @@ export function openFilm(current) {
       film = f
       source = data
       el('filmName').textContent = name
+      el('filmRate').hidden = !!f.cues.length && !f.chapters.some((c) => c.zone)
       slider.max = f.total - 1
       const menu = el('filmGroup')
-      menu.hidden = !f.guided
-      menu.replaceChildren(new Option('Gruba git', ''))
+      menu.hidden = !f.guided && !f.cues.length
+      menu.replaceChildren(
+        new Option(f.cues.length ? 'Etikete git' : 'Gruba git', ''),
+      )
+      for (const c of f.chapters)
+        if (c.cue) {
+          const option = new Option(c.name, c.reveal)
+          option.dataset.end = c.end
+          menu.append(option)
+        }
       for (const c of f.chapters)
         for (const g of c.zone?.groups || []) {
           const start = c.start + 36 + (g.index - 1) * c.step
@@ -118,13 +133,17 @@ export function openFilm(current) {
       menu.onchange = () => {
         if (menu.value) {
           pause()
-          seek(+menu.value + Math.round(fps * 2))
+          seek(
+            +menu.value +
+              (f.chapters.some((c) => c.reveal === +menu.value) ? 0 : fps * 2),
+          )
         }
       }
       el('filmChapters').replaceChildren(
         ...f.chapters.map((c) => {
           const b = document.createElement('button')
           b.textContent = c.name + (c.zone ? '  ·  ' + c.zone.items.length : '')
+          b.title = c.name
           b.onclick = () => {
             pause()
             seek(c.start)
@@ -175,6 +194,19 @@ export function openFilm(current) {
   el('filmNext').onclick = () => {
     pause()
     seek(frame + 1)
+  }
+  el('filmManage').onclick = () => {
+    pause()
+    const external = source !== current
+    managePresentation(
+      source,
+      (next) => {
+        source.presentation = next
+        if (!external) onSettings(next)
+        load(source, el('filmName').textContent)
+      },
+      external,
+    )
   }
   el('filmRate').onchange = () => load(source, el('filmName').textContent)
   el('useCurrent').onclick = () => load(current, 'Mevcut plan')

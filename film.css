@@ -75,8 +75,17 @@
 #filmChapters {
   overflow-x: auto;
 }
+#filmGroup {
+  max-width: min(240px, 25vw);
+  text-overflow: ellipsis;
+}
 #filmChapters button {
-  flex: 1;
+  max-width: 255px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 110px;
+  flex-shrink: 0;
+  flex: 1 0 auto;
   white-space: nowrap;
 }
 .filmControls {

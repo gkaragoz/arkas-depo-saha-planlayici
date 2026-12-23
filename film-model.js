@@ -1,3 +1,4 @@
+import { cueList } from './cue-list.js'
 import { annotations } from './film-measures.js'
 import { groupsFor } from './film-groups.js'
 import { planModel, corners } from './pdf-model.js'
@@ -147,10 +148,43 @@ export function filmPlan(data, framesPerStack = 4) {
     total += frames
     return c
   }
+  const marks = annotations(data, k, posts)
+  const cues = cueList(data, marks)
+  const byId = new Map(
+    m.stacks.flatMap((stack) => stack.items.map((item) => [item.id, stack])),
+  )
+  const shown = new Set()
   chapter('Genel bakış', site, 60)
-  for (const z of zones) {
+  for (const [index, cue] of cues.entries()) {
+    const stacks = [
+      ...new Set((cue.ids || []).map((id) => byId.get(id))),
+    ].filter((s) => s && !shown.has(s))
+    const items = stacks.flatMap((stack) =>
+      stack.items.map((item) => ({ item, stack })),
+    )
+    const transition = fps
+    const hold = Math.round(cue.seconds * fps)
+    const c = chapter(index + 1 + ' · ' + cue.text, site, transition + hold)
+    c.cue = cue
+    c.reveal = c.start + transition
+    c.previous = cues[index - 1]
+    c.build = items.length ? { items: items.map((b) => b.item) } : null
+    boxes.push(...items)
+    stacks.forEach((s) => shown.add(s))
+  }
+  if (cues.length) {
+    const back = chapter('Genel görünüm', site, fps)
+    back.previous = cues.at(-1)
+  }
+  for (const zone of zones) {
+    zone.items = zone.stacks.flatMap((stack) =>
+      stack.items.map((item) => ({ item, stack })),
+    )
+    const z = cues.length ? { ...zone } : zone
     // Complete each footprint from ground to roof, then advance along the same row.
-    const remaining = z.stacks.slice()
+    const remaining = z.stacks.filter((s) => !shown.has(s))
+    if (cues.length && !remaining.length) continue
+
     z.stacks = []
     let last = { x: 0, z: 0 }
     while (remaining.length) {
@@ -183,7 +217,8 @@ export function filmPlan(data, framesPerStack = 4) {
   chapter('Tamamlanan saha', site, 84)
   return {
     guided,
-    marks: annotations(data, k, posts),
+    marks,
+    cues,
     m,
     site,
     zones,
@@ -197,6 +232,19 @@ export function frameAt(film, frame) {
   const t = Math.max(0, Math.min(film.total - 1, Math.floor(frame)))
   const c = film.chapters.find((a) => t < a.end),
     z = c.zone
+  if (c.cue || c.previous) {
+    const phase = (t - c.start) / fps
+    return {
+      t,
+      c,
+      z,
+      count: c.base,
+      active: c.build || null,
+      done: 0,
+      fraction: Math.min(1, phase),
+      lift: c.build ? 7 * (1 - Math.min(1, phase / 0.9)) ** 2 : 0,
+    }
+  }
   const step = z ? Math.floor((t - c.start - 36) / c.step) : -1
   const active = (z?.groups || z?.stacks)?.[step] ?? null
   const done = active ? active.offset : step < 0 ? 0 : z.items.length

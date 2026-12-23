@@ -1,6 +1,6 @@
 // One anchor for a connected run of equally labelled stacks. Keep copies in
 // distant parts of the yard separate, even if their label text is identical.
-export function cargoLabels(boxes) {
+export function cargoLabels(boxes, details = false) {
   const columns = new Map(),
     names = new Map()
   for (const b of boxes) {
@@ -12,12 +12,14 @@ export function cargoLabels(boxes) {
         w: b.w,
         d: b.d,
         top: 0,
+        items: [],
         labels: new Set(),
       })
     const s = columns.get(key)
+    s.items.push(b)
     s.top = Math.max(s.top, b.y + b.h)
     for (const text of [b.stackLabel, b.label])
-      if (text?.trim()) s.labels.add(text.trim())
+      if (typeof text === 'string' && text.trim()) s.labels.add(text.trim())
   }
   for (const column of columns.values())
     for (const name of column.labels) {
@@ -54,7 +56,37 @@ export function cargoLabels(boxes) {
         (Math.min(...group.map((b) => b[axis] - b[size] / 2)) +
           Math.max(...group.map((b) => b[axis] + b[size] / 2))) /
         2
+      const items = group.flatMap((b) => b.items)
+      const kind = items.some(
+        (b) => typeof b.stackLabel === 'string' && b.stackLabel.trim() === text,
+      )
+        ? 'stack'
+        : 'box'
+      const key =
+        kind +
+        ':' +
+        Math.min(
+          ...items
+            .filter(
+              (b) =>
+                String(
+                  (kind === 'stack' ? b.stackLabel : b.label) ?? '',
+                ).trim() === text,
+            )
+            .map((b) => b.id),
+        )
+      const extent = (axis, size) =>
+        Math.max(...group.map((b) => b[axis] + b[size] / 2)) -
+        Math.min(...group.map((b) => b[axis] - b[size] / 2))
       result.push({
+        ...(details
+          ? {
+              key,
+              ids: items.map((b) => b.id),
+              w: extent('x', 'w'),
+              d: extent('z', 'd'),
+            }
+          : {}),
         text,
         x: mid('x', 'w'),
         z: mid('z', 'd'),
@@ -79,6 +111,7 @@ export function createLabels(canvas) {
     return records.map((r) => {
       const node = document.createElement('span')
       node.textContent = r.text
+      if (r.key) node.dataset.cue = r.key
       node.className =
         'lampBadge ' +
         (r.code ? '' : 'named ') +
@@ -122,17 +155,21 @@ export function createLabels(canvas) {
       const x = Math.max(half + 3, Math.min(w - half - 3, r.cx))
       let y = r.cy
       if (!r.code) {
-        for (let step = 0; step < 17; step++) {
+        // Leave a little clearance before returning a displaced label to center.
+        for (let i = 0; i < 18; i++) {
+          const step = i === 1 ? r.step || 0 : i ? i - 1 : 0
+          const margin = !step && r.step ? 8 : 0
           const u =
             r.cy + Math.ceil(step / 2) * (r.height + 4) * (step % 2 ? -1 : 1)
           if (u < hh || u > h - hh) continue
           if (
             !occupied.some(
               (b) =>
-                Math.abs(x - b.x) < half + b.half + 4 &&
-                Math.abs(u - b.y) < hh + b.hh + 3,
+                Math.abs(x - b.x) < half + b.half + 4 + margin &&
+                Math.abs(u - b.y) < hh + b.hh + 3 + margin,
             )
           ) {
+            r.step = step
             y = u
             break
           }
@@ -153,8 +190,15 @@ export function createLabels(canvas) {
     }
   }
   return {
+    timings(numbers) {
+      for (const { node, key } of [...cargo, ...equipment]) {
+        if (numbers.has(key)) node.dataset.timing = numbers.get(key)
+        else delete node.dataset.timing
+      }
+      key = ''
+    },
     setCargo(boxes) {
-      cargo = replace(cargo, cargoLabels(boxes))
+      cargo = replace(cargo, cargoLabels(boxes, true))
     },
     setEquipment(items) {
       equipment = replace(equipment, items)

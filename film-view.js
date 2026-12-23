@@ -168,16 +168,6 @@ export async function filmView(f, canvas) {
     ctx.textAlign = 'center'
     ctx.fillText(text, x, y + size * 0.35, w - 22)
   }
-  const labels = (s) => [
-    ...new Set(
-      [s.stackLabel, ...s.items.flatMap((b) => [b.stackLabel, b.label])].filter(
-        (s) => typeof s === 'string' && s.trim(),
-      ),
-    ),
-  ]
-  const named = f.m.stacks
-    .map((s) => ({ s, names: labels(s) }))
-    .filter((a) => a.names.length)
   function drawFrame(frame) {
     const { c, z, t, active, count, lift, fraction } = frameAt(f, frame)
     let [x, y, width] = focus(f, c, t)
@@ -191,10 +181,10 @@ export async function filmView(f, canvas) {
     const phase = guided
       ? ease(fraction / 0.1) * ease((1 - fraction) / 0.12)
       : 0
-    const heading =
-      0.1 * Math.sin((Math.PI * t) / f.total) +
+    let heading =
+      (f.cues.length ? 0 : 0.1 * Math.sin((Math.PI * t) / f.total)) +
       phase * 0.24 * Math.sin(Math.PI * fraction)
-    const pitch =
+    let pitch =
       mix(
         1.1,
         0.85,
@@ -210,9 +200,31 @@ export async function filmView(f, canvas) {
         phase,
       )
     }
+    let target = guided ? mix(2, active.height / 2 + lift * 0.5, phase) : 2
+    if (c.cue || c.previous) {
+      const pose = (a) =>
+        a
+          ? [
+              a.x,
+              a.z,
+              Math.max(45, a.w * 1.55, (a.d + a.y) * 2.65),
+              a.y / 2,
+              a.marks ? 1.23 : 0.92,
+            ]
+          : [...overview, 2, 1.1]
+      const from = pose(c.previous),
+        to = pose(c.cue)
+      const u = ease(fraction)
+      ;[x, y, width, target, pitch] = from.map((v, i) => mix(v, to[i], u))
+      width +=
+        Math.sin(Math.PI * u) *
+        Math.hypot(from[0] - to[0], from[1] - to[1]) *
+        0.45
+      heading = 0
+    }
     const distance =
       width / (2 * cam.aspect * Math.tan((cam.fov * Math.PI) / 360))
-    const target = guided ? mix(2, active.height / 2 + lift * 0.5, phase) : 2
+
     cam.position.set(
       x + distance * Math.cos(pitch) * Math.sin(heading),
       target + distance * Math.sin(pitch),
@@ -228,34 +240,25 @@ export async function filmView(f, canvas) {
     render.render(scene, cam)
     ctx.drawImage(render.domElement, 0, 0)
     placed.length = 0
-    drawMeasures(ctx, cam, f.marks, badge)
-
-    if (active) {
-      const names = labels(active)
-
-      const [u, v] = pos(
-        active.x,
-        active.z,
-        (active.height ?? Math.max(...active.items.map((b) => b.y + b.h))) +
-          lift,
-      )
-      const pages = Math.ceil(names.length / 3)
-      const start = Math.min(pages - 1, Math.floor(fraction * pages)) * 3
-      const section = names.slice(start, start + 3)
-      const top = Math.max(40, v - 42 - 46 * (section.length - 1))
-      section.forEach((name, i) => badge(name, u, top + 46 * i, true))
+    if (c.cue && t >= c.reveal) {
+      const cue = c.cue
+      if (cue.marks) drawMeasures(ctx, cam, cue.marks, badge)
+      else {
+        const [u, v] = pos(cue.x, cue.z, cue.y)
+        ctx.beginPath()
+        ctx.moveTo(u, v)
+        ctx.lineTo(u, v - 24)
+        ctx.strokeStyle = '#1655dc'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(u, v, 4, 0, Math.PI * 2)
+        ctx.fillStyle = 'white'
+        ctx.fill()
+        ctx.stroke()
+        badge(cue.text, u, v - 42, true)
+      }
     }
-
-    const visible = new Set(f.boxes.slice(0, count).map((b) => b.item.id))
-    for (const { s, names } of named) {
-      if (!s.items.some((b) => visible.has(b.id))) continue
-      badge(
-        names.join(' · '),
-        ...pos(s.x, s.z, s.items.at(-1).y + s.items.at(-1).h),
-      )
-    }
-    for (const a of f.m.equipment)
-      if (a.label) badge(a.label, ...pos(a.x, a.z, a.h + 0.5))
     ctx.font = '500 12px "Inter Variable",Arial,sans-serif'
     ctx.textAlign = 'left'
     ctx.fillStyle = '#102944ce'
