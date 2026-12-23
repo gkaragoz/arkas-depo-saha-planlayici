@@ -81,6 +81,39 @@ try {
   await rows.nth(3).locator('.cueGrip').dragTo(rows.nth(2))
   assert.match(await name(2), /Depolama/)
   if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-panel.jpg' })
+  const show = async (i) => {
+    await rows.nth(i).locator('.cueFocus').click()
+    await p.waitForFunction(
+      (label) => document.querySelector('#cueCaption').textContent === label,
+      await name(i),
+    )
+    assert.equal(await p.locator('.cueFocus[aria-pressed=true]').count(), 1)
+    assert.equal(
+      await rows.nth(i).locator('.cueFocus').getAttribute('aria-pressed'),
+      'true',
+    )
+  }
+  await show(0)
+  const shot = () =>
+    p.locator('#cueCanvas').evaluate((canvas) => canvas.toDataURL())
+  const close = await shot()
+  await click('cueWide')
+  assert.notEqual(await shot(), close)
+  await show(1)
+  assert.notEqual(await shot(), close)
+  if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-focus.jpg' })
+  await show(2)
+  await p.setViewportSize({ width: 390, height: 844 })
+  await show(3)
+  if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-mobile.jpg' })
+  assert.ok(
+    await p
+      .locator('#cueRows')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  )
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await click('cueHide')
+  assert.equal(await p.locator('#cueScene').isVisible(), false)
   await click('cueSave')
   const saved = await read()
   assert.equal(saved.presentation.items[0].seconds, 2.5)
@@ -127,6 +160,7 @@ try {
   assert.deepEqual(await texts(230), group)
   if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-preview.jpg' })
   await click('filmManage')
+  await show(1)
   await rows.nth(0).locator('.cueDuration').fill('5')
   await click('cueSave')
   await p.waitForFunction(

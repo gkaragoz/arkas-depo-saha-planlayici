@@ -121,10 +121,11 @@ export async function filmView(f, canvas) {
     if (Math.abs(p.z) > 1) return [NaN, NaN]
     return [640 + 640 * p.x, 360 - 360 * p.y]
   }
+  let inspecting = false
   const placed = []
   function badge(text, x, y, accent = false, color = null) {
     if (!text || !Number.isFinite(x + y)) return
-    const size = accent ? 21 : 16
+    const size = inspecting ? 30 : accent ? 21 : 16
     ctx.font = '650 ' + size + 'px "Inter Variable",Arial,sans-serif'
     const w = Math.min(510, Math.ceil(ctx.measureText(text).width) + 30),
       h = size + 18
@@ -168,8 +169,16 @@ export async function filmView(f, canvas) {
     ctx.textAlign = 'center'
     ctx.fillText(text, x, y + size * 0.35, w - 22)
   }
-  function drawFrame(frame) {
-    const { c, z, t, active, count, lift, fraction } = frameAt(f, frame)
+  function drawFrame(frame, inspect = null, wide = false) {
+    inspecting = !!inspect
+    const { c, z, t, active, count, lift, fraction } = inspect
+      ? {
+          c: { cue: inspect, reveal: 0, p: f.site },
+          t: 0,
+          fraction: 1,
+          count: f.boxes.length,
+        }
+      : frameAt(f, frame)
     let [x, y, width] = focus(f, c, t)
     // Ease out to the overview before moving to the next chapter.
     const out = z ? ease((t - c.end + 24) / 24) : 0
@@ -213,7 +222,7 @@ export async function filmView(f, canvas) {
             ]
           : [...overview, 2, 1.1]
       const from = pose(c.previous),
-        to = pose(c.cue)
+        to = pose(wide ? null : c.cue)
       const u = ease(fraction)
       ;[x, y, width, target, pitch] = from.map((v, i) => mix(v, to[i], u))
       width +=
@@ -234,7 +243,16 @@ export async function filmView(f, canvas) {
     for (const i of prior) put(i)
     prior = active ? active.items.map((_, i) => count + i) : []
     for (const i of prior) put(i, lift)
-    cargo.count = count + prior.length
+    if (inspect?.ids) {
+      const ids = new Set(inspect.ids)
+      f.boxes.forEach(({ item }, i) => {
+        if (ids.has(item.id)) {
+          cargo.setColorAt(i, new T.Color('#ffb325'))
+          prior.push(i)
+        }
+      })
+    }
+    cargo.count = inspect ? count : count + prior.length
     cargo.instanceMatrix.needsUpdate = true
     if (cargo.instanceColor) cargo.instanceColor.needsUpdate = true
     render.render(scene, cam)

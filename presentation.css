@@ -157,7 +157,11 @@
     display: none;
   }
   #cueRows button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
     width: 26px;
+    padding-inline: 2px;
   }
   .cueBottom {
     flex-wrap: wrap;
@@ -167,10 +171,115 @@
     flex: 1 0 100%;
     margin-bottom: 8px;
   }
+  #cueRows .cueText { overflow-wrap: anywhere; }
   #cueRows strong {
     font-size: 12px;
   }
   #cueRows small {
     font-size: 10px;
+  }
+}
+.cueWorkspace,
+.cueList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+#cueRows .cueFocus {
+  margin-top: 5px;
+  padding: 4px 7px;
+  width: auto;
+  height: auto;
+  font-size: 12px;
+  color: #1655cf;
+  background: #eaf1ff;
+}
+#presentationManager #cueRows .cueFocus:hover,
+#cueRows .cueFocus[aria-pressed='true'] {
+  color: white;
+  background: #1754cf;
+}
+#cueRows .cueRow:has([aria-pressed='true']) {
+  background: #eff6ff;
+  box-shadow: inset 3px 0 #1754cf;
+}
+#presentationManager.inspecting {
+  width: min(1460px, 96vw);
+}
+.inspecting .cueWorkspace {
+  flex-direction: row;
+}
+.inspecting .cueList {
+  flex: 1 1 48%;
+}
+#cueScene:not([hidden]) {
+  display: flex;
+  flex: 1 1 52%;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  gap: 10px;
+  background: #eff4fb;
+}
+.cueSceneBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cueSceneBar strong {
+  margin-right: auto;
+}
+#cueCanvas {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #dfe8ef;
+}
+#cueCaption {
+  overflow-wrap: anywhere;
+  max-height: 4em;
+  overflow: auto;
+}
+@media (max-width: 1100px) {
+  .inspecting .cueWorkspace {
+    flex-direction: column-reverse;
+  }
+  #cueScene:not([hidden]) {
+    flex: none;
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  #cueCanvas {
+    height: min(28dvh, 52vw);
+  }
+  #cueCaption {
+    max-height: 2.5em;
+  }
+  .inspecting .cueList {
+    flex: 1 1 auto;
+  }
+  #presentationManager.inspecting .cueNote {
+    display: none;
+  }
+  .inspecting #cueForm {
+    max-height: 95dvh;
+  }
+  .inspecting .cueHead,
+  .inspecting .cueBottom {
+    padding: 6px 10px;
+  }
+}
+@media (max-height: 550px) {
+  #presentationManager.inspecting {
+    overflow-y: auto;
+  }
+  .inspecting #cueForm {
+    max-height: none;
+  }
+  .inspecting #cueRows {
+    max-height: 42dvh;
   }
 }

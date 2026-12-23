@@ -8,8 +8,14 @@ export function managePresentation(data, onSave, external = false) {
   dialog.innerHTML = `<form id="cueForm">
  <div class="cueHead"><div><h2 id="managerTitle">Sunum yönetimi</h2><p id="cueTotal"></p></div><button type="button" aria-label="Kapat" id="cueClose">×</button></div>
  <p class="cueNote">Satırı sürükle veya sıra numarasını değiştir. Süre, kamera hedefe ulaştığında başlar.</p>
+ <div class="cueWorkspace"><div class="cueList">
  <div class="cueRow cueLegend"><span></span><span>Sıra</span><span>Etiket</span><span>Süre (sn)</span><span>Taşı</span></div>
- <div id="cueRows"></div>
+ <div id="cueRows"></div></div>
+ <section id="cueScene" hidden>
+ <div class="cueSceneBar"><strong>3B saha</strong><button type="button" id="cueWide">Genel bakış</button><button type="button" id="cueHide" aria-label="Önizlemeyi kapat">×</button></div>
+ <canvas id="cueCanvas" width="1280" height="720"></canvas>
+ <strong id="cueCaption" aria-live="polite"></strong>
+ </section></div>
  <div class="cueBottom"><label><input type="checkbox" id="cueShow"> Sıra ve süreyi sahnede göster</label><button type="button" id="cueCancel">Vazgeç</button><button class="primary" id="cueSave">Kaydet</button></div>
  </form>`
   document.body.append(dialog)
@@ -30,7 +36,46 @@ export function managePresentation(data, onSave, external = false) {
       seconds.toLocaleString('tr-TR') +
       ' sn etiket süresi'
   }
-  let dragged
+  let dragged, selected, loading, viewer
+  let wide = false
+  const scene = get('cueScene')
+  async function focus(row) {
+    selected = row
+    for (const node of list.querySelectorAll('.cueFocus'))
+      node.setAttribute('aria-pressed', node === row.button ? 'true' : 'false')
+    dialog.classList.add('inspecting')
+    scene.hidden = false
+    row.button.scrollIntoView({ block: 'nearest' })
+    get('cueWide').textContent = wide ? 'Yakınlaş' : 'Genel bakış'
+    const caption = get('cueCaption')
+    caption.textContent = 'Sahne hazırlanıyor…'
+    try {
+      loading ??= Promise.all([
+        import('./film-model.js'),
+        import('./film-view.js'),
+      ]).then(([model, view]) =>
+        view.filmView(model.filmPlan(data), get('cueCanvas')),
+      )
+      const next = await loading
+      if (!dialog.open || selected !== row) return
+      viewer = next
+      viewer.draw(0, row, wide)
+      caption.textContent = row.text
+    } catch (error) {
+      loading = null
+      caption.textContent = 'Sahne açılamadı. ' + error.message
+    }
+  }
+  get('cueWide').onclick = () => {
+    wide = !wide
+    focus(selected)
+  }
+  get('cueHide').onclick = () => {
+    selected.button.setAttribute('aria-pressed', 'false')
+    selected = null
+    scene.hidden = true
+    dialog.classList.remove('inspecting')
+  }
   function move(row, to) {
     const from = rows.indexOf(row)
     to = Math.max(0, Math.min(rows.length - 1, to))
@@ -53,10 +98,16 @@ export function managePresentation(data, onSave, external = false) {
     el.className = 'cueRow'
     el.innerHTML = `<span class="cueGrip" draggable="true" title="Sürükleyerek sırala">⠿</span>
  <input type="number" class="cueIndex" min="1" max="${rows.length}" step="1" required>
- <div class="cueText"><strong></strong><small></small></div>
+ <div class="cueText"><strong></strong><small></small><button type="button" class="cueFocus" aria-pressed="false">Sahnede göster</button></div>
  <input type="number" class="cueDuration" min="0.5" max="120" step="0.5" required>
  <div><button type="button" class="cueUp" title="Yukarı taşı">↑</button><button type="button" class="cueDown" title="Aşağı taşı">↓</button></div>`
     const find = (s) => el.querySelector(s)
+    row.button = find('.cueFocus')
+    row.button.setAttribute('aria-label', row.text + ' · Sahnede göster')
+    row.button.onclick = () => {
+      wide = false
+      focus(row)
+    }
     find('strong').textContent = row.text
     find('small').textContent =
       row.kind + ' · X ' + Math.round(row.x) + ' / Z ' + Math.round(row.z)
@@ -121,7 +172,13 @@ export function managePresentation(data, onSave, external = false) {
   }
   summary()
   get('cueCancel').onclick = get('cueClose').onclick = () => dialog.close()
-  dialog.onclose = () => dialog.remove()
+  dialog.onclose = () => {
+    loading?.then(
+      (view) => view.dispose(),
+      () => {},
+    )
+    dialog.remove()
+  }
   get('cueForm').onsubmit = (e) => {
     e.preventDefault()
     dialog.close()
