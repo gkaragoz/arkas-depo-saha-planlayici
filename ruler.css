@@ -1,0 +1,103 @@
+#measureOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  font:
+    650 12px 'Inter Variable',
+    sans-serif;
+}
+.measuring aside,
+.measuring #hint,
+.planning #ruler {
+  display: none !important;
+}
+#measurePanel {
+  top: 16px;
+  right: 18px;
+  width: 292px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  max-height: calc(100% - 100px);
+  font-size: 12px;
+}
+#measurePanel > div:not(#measureList),
+.measureRow,
+.measurePart {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#measurePanel strong {
+  font-size: 17px;
+}
+#measurePanel p {
+  line-height: 1.5;
+  color: #51647b;
+  margin: 0;
+}
+#measurePanel button {
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+#measurePanel label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#measurePanel input {
+  width: 16px;
+  height: 16px;
+  accent-color: #215aea;
+}
+#measureStatus {
+  background: #eef4ff;
+  color: #1759cf;
+  padding: 11px 8px;
+  border-radius: 10px;
+}
+#measureList {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.measureRow {
+  border-top: 1px solid #d8e1ed;
+  padding: 4px 0;
+}
+#measureList .current {
+  background: #edf3ff;
+  color: #194ec4;
+  border-radius: 8px;
+}
+#measureList button:last-child {
+  color: #b02b3d;
+}
+.measurePart {
+  padding-left: 12px;
+  color: #536b82;
+}
+@media (max-width: 760px) {
+  #measurePanel {
+    top: auto;
+    bottom: 8px;
+    right: 8px;
+    width: min(290px, calc(100% - 72px));
+    max-height: 42%;
+    padding: 10px;
+    gap: 4px;
+    overflow: auto;
+  }
+  #measureList:not(:empty) {
+    min-height: 44px;
+  }
+}
+@media (max-height: 760px) {
+  nav #ruler {
+    height: 26px;
+  }
+}
