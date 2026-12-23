@@ -50,6 +50,7 @@ export const palette = [
 ]
 export const types = {
   bridge: ['T', 'Araç kantarı', '#f09059'],
+  fence: ['Ç', 'Tel çit', '#146d61'],
   building: ['B', 'Bina', '#8ac5cd'],
   office: ['O', 'Konteyner ofis', '#f3bc65'],
   small: ['P', 'Küçük pano', '#ffda3d'],
@@ -61,7 +62,16 @@ export const types = {
 export const pad = (n) => String(n).padStart(2, '0')
 const tile = (x, z) => [Math.floor((x + 10) / 160), Math.floor((z + 10) / 80)]
 const code = ([i, j]) => 'D-' + String.fromCharCode(65 + i) + (j + 1)
-export function planModel({ B, k, sample, posts, bounds, stages, grid }) {
+export function planModel({
+  B,
+  k,
+  sample,
+  posts,
+  bounds,
+  stages,
+  grid,
+  postLabels = {},
+}) {
   const boundaries = [outline, bounds, ...stages].map((points, i) => {
     const p = yard(k, points)
     const [area, length] = metrics(p)
@@ -83,6 +93,10 @@ export function planModel({ B, k, sample, posts, bounds, stages, grid }) {
   })
   const equipment = posts.map((p) => ({
     ...footprint(p, k),
+    label:
+      typeof postLabels?.[p[3]] === 'string'
+        ? postLabels[p[3]].trim().slice(0, 70)
+        : '',
     floors: p[4] === 'building' ? p[8] : undefined,
     type: p[4] || 'lamp',
     id: p[3],

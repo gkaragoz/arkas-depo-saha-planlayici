@@ -80,6 +80,58 @@ export function intersects(a, b) {
 }
 export function poleIssue(item, posts, boxes, k) {
   const [x, z, h, id, type, w, d] = item
+  if (type === 'fence') {
+    if (
+      item.length !== 8 ||
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      !item.every((v, i) => i === 4 || Number.isFinite(v)) ||
+      h < 0.3 ||
+      h > 10 ||
+      w < 0.2 ||
+      w > 600 ||
+      d !== 0.1
+    )
+      return 'Çit en az 20 cm uzunlukta, 0,3–10 m yüksekliğinde olmalı'
+    const rect = footprint(item, k)
+    const a = item[7],
+      dx = (Math.cos(a) * w) / (2 * k),
+      dz = (Math.sin(a) * w) / (2 * k)
+    const start = [x - dx, z - dz],
+      end = [x + dx, z + dz]
+    const inYard = ([u, v]) =>
+      inside(u, v, outline) ||
+      outline.some((p, i) => {
+        const q = outline[(i + 1) % outline.length]
+        return (
+          Math.abs(cross(p, q, [u, v])) < 1e-6 &&
+          (u - p[0]) * (u - q[0]) + (v - p[1]) * (v - q[1]) <= 1e-6
+        )
+      })
+    if (
+      !inYard(start) ||
+      !inYard(end) ||
+      !inYard([x, z]) ||
+      outline.some((p, i) => {
+        const q = outline[(i + 1) % outline.length]
+        return (
+          Math.min(Math.abs(cross(p, q, start)), Math.abs(cross(p, q, end))) >
+            1e-6 && crosses(start, end, p, q)
+        )
+      })
+    )
+      return 'Çit saha sınırını aşıyor'
+    if (
+      boxes.some((b) => intersects(rect, b)) ||
+      posts.some(
+        (p) =>
+          !['road', 'fence'].includes(p[4]) &&
+          intersects(rect, footprint(p, k)),
+      )
+    )
+      return 'Çit üzerinde engel var'
+    return ''
+  }
   if (type === 'road') {
     if (
       item.length !== 8 ||

@@ -39,6 +39,9 @@
         <button id="bridges" title="Araç kantarı">
           <i data-lucide="weight"></i><span>Kantar</span>
         </button>
+        <button id="fences" aria-label="Tel çit" title="Tel çit çiz">
+          <i data-lucide="fence"></i><span>Çit</span>
+        </button>
         <button id="lanes" title="Yol çiz">
           <i data-lucide="route"></i><span>Yol</span>
         </button>
@@ -222,6 +225,14 @@
           ><button id="areaRemovePoint">Köşeyi sil</button
           ><button id="areaCancel">Vazgeç</button>
         </div>
+        <form id="areaLabelForm" class="postLabels" hidden>
+          <input
+            id="areaLabel"
+            aria-label="Alan etiketi"
+            placeholder="Alan etiketi"
+            maxlength="70"
+          /><button>Kaydet</button>
+        </form>
         <label id="adaptRow"
           ><input type="checkbox" id="areaAdapt" checked /> Taşırken boşluğa
           uyarla</label
@@ -295,6 +306,20 @@
           </button>
         </div>
         <section id="postPanel" hidden>
+          <div id="fenceRow" hidden>
+            <label
+              >Çit yüksekliği (m)<input
+                id="fenceHeight"
+                type="number"
+                min=".3"
+                max="10"
+                step=".1"
+                value="2" /></label
+            ><label
+              ><input type="checkbox" id="snapFence" checked /> Sınıra
+              yakala</label
+            >
+          </div>
           <label id="roadRow" hidden
             >Yol genişliği (m)<input
               type="number"
@@ -307,6 +332,14 @@
           <select id="postList" aria-label="Direk seç"></select>
           <div id="postActions" hidden>
             <p id="postInfo"></p>
+            <div class="postLabels">
+              <input
+                id="postLabel"
+                maxlength="70"
+                aria-label="Nesne etiketi"
+                placeholder="Etiket ekle"
+              /><button id="postLabelSave">Kaydet</button>
+            </div>
             <div class="actions">
               <button id="postFocus"><i data-lucide="focus"></i>Odakla</button>
               <button id="postMove"><i data-lucide="move"></i>Taşı</button>

@@ -86,6 +86,8 @@ export function validAreas(list) {
       (a) =>
         Number.isSafeInteger(a?.id) &&
         a.id > 0 &&
+        (a.label === undefined ||
+          (typeof a.label === 'string' && a.label.length <= 70)) &&
         validShape(a.rings) &&
         (a.target == null || (Number.isFinite(a.target) && a.target > 0)),
     ) &&

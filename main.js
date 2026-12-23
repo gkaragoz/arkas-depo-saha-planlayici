@@ -1,5 +1,5 @@
 import { createAreaTool } from './area-tool.js'
-import { validAreas } from './area-model.js'
+import { validAreas, closest, dist } from './area-model.js'
 import { createRuler, validMeasures } from './ruler.js'
 import { stacks, transform, overlap, removeContainers } from './group.js'
 import { copyLane, snapshot } from './copy.js'
@@ -17,6 +17,7 @@ import {
   Building2,
   Building,
   Route,
+  Fence,
   Lightbulb,
   ChevronDown,
   CloudCheck,
@@ -76,6 +77,7 @@ import {
   defaultPosts,
   poleIssue,
   validPosts,
+  outline,
   striped,
   validBounds,
   footprint,
@@ -92,6 +94,7 @@ const icons = () =>
       Building2,
       Building,
       Route,
+      Fence,
       Lightbulb,
       ChevronDown,
       CloudCheck,
@@ -149,7 +152,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 10
+const revision = 11
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -188,6 +191,7 @@ let {
   stages = regions,
   measures = [],
   areas = [],
+  postLabels = {},
 } = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
@@ -218,14 +222,24 @@ const box = () => {
 }
 const valid = (b) =>
   [b.w, b.d, b.h].every((n) => Number.isFinite(n) && n >= 1 && n <= 50)
-const state = () => ({ B, k, sample, posts, bounds, stages, measures, areas })
+const state = () => ({
+  B,
+  k,
+  sample,
+  posts,
+  bounds,
+  stages,
+  measures,
+  areas,
+  postLabels,
+})
 function notice(s) {
   clearTimeout(timer)
   el('notice').textContent = s
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample, posts, bounds, stages, measures, areas } = q)
+  ;({ B, k, sample, posts, bounds, stages, measures, areas, postLabels } = q)
   try {
     if (
       localStorage.getItem(store) !== lastSaved ||
@@ -263,6 +277,7 @@ function commit(
   nextStages = stages,
   nextMeasures = measures,
   nextAreas = areas,
+  nextLabels = postLabels,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -282,6 +297,14 @@ function commit(
     stages: nextStages,
     measures: nextMeasures,
     areas: nextAreas,
+    postLabels: Object.fromEntries(
+      nextPosts
+        .filter(
+          (p) =>
+            typeof nextLabels[p[3]] === 'string' && nextLabels[p[3]].trim(),
+        )
+        .map((p) => [p[3], nextLabels[p[3]].trim().slice(0, 70)]),
+    ),
   })
 }
 function restore(a, b) {
@@ -1075,11 +1098,13 @@ const tools = {
   bridges: ['Kantar', 'Araç kantarı', 'weight'],
   buildings: ['Bina', 'Katlı bina', 'building'],
   offices: ['Ofis', 'Konteyner ofis', 'building-2'],
+  fences: ['Çit', 'Tel çit', 'fence'],
   lanes: ['Yol', 'Yol çiz', 'route'],
   lights: ['Direk', 'Aydınlatma', 'lightbulb'],
   panels: ['Pano', 'Elektrik panoları', 'zap'],
 }
 function kind(p) {
+  if (p[4] === 'fence') return 'fences'
   if (p[4] === 'building') return 'buildings'
   if (p[4] === 'bridge') return 'bridges'
   return p[4] === 'road'
@@ -1135,7 +1160,8 @@ function openLights(chosen = null, action = '', target = tool) {
   if (previous !== tool && tool === 'offices') setSizes('office', [6, 2.4, 2.6])
   if (previous !== tool && tool === 'panels') setSizes('small', [0.8, 0.4, 1.2])
   postMode = action
-  if (post?.[4] === 'road') el('roadWidth').value = post[6]
+  if (post?.[4] === 'fence') el('fenceHeight').value = post[2]
+  else if (post?.[4] === 'road') el('roadWidth').value = post[6]
   else if (post?.[4] === 'building') {
     el('floorCount').value = post[8]
     setSizes('building', [post[5], post[6], +(post[2] / post[8]).toFixed(9)])
@@ -1145,7 +1171,7 @@ function openLights(chosen = null, action = '', target = tool) {
 }
 function renderLights() {
   el('clearAll').hidden = lighting
-  v.drawPosts(posts, post, lighting)
+  v.drawPosts(posts, post, lighting, postLabels)
   el('body').hidden = lighting
   el('postPanel').hidden = !lighting
   for (const id in tools) {
@@ -1166,6 +1192,7 @@ function renderLights() {
       (a) =>
         new Option(
           nameOf(a) +
+            (postLabels[a[3]] ? ' · ' + postLabels[a[3]] : '') +
             (a[4] === 'building' ? ' · ' + a[8] + ' kat' : '') +
             ' · ' +
             (a[4] ? [a[5], a[6], a[2]].join(' × ') : a[2]) +
@@ -1176,6 +1203,8 @@ function renderLights() {
   )
   el('postList').setAttribute('aria-label', label + ' seç')
   el('postList').value = post?.[3] ?? ''
+  el('postLabel').value = postLabels[post?.[3]] || ''
+  el('fenceRow').hidden = tool !== 'fences' || postMode === 'move'
   el('postActions').hidden = !post || !!postMode
   if (post)
     el('postInfo').textContent =
@@ -1193,7 +1222,10 @@ function renderLights() {
   if (tool === 'buildings') floorSummary()
   el('panelTypes').hidden = tool !== 'panels'
   el('equipment').hidden =
-    tool === 'lanes' || tool === 'lights' || postMode === 'move'
+    tool === 'lanes' ||
+    tool === 'fences' ||
+    tool === 'lights' ||
+    postMode === 'move'
   el('eqResize').textContent =
     tool === 'buildings'
       ? 'Bina değişikliklerini uygula'
@@ -1213,6 +1245,16 @@ function renderLights() {
   if (tool === 'bridges')
     el('postHelp').textContent =
       'Uzunluk, genişlik ve yükseklik metre cinsindendir. Yola hizala açıkken kantar yolun açısını alır.'
+  if (tool === 'fences') {
+    el('postHelp').textContent =
+      'Başlangıca ve köşelere tıkla. Saha, etap, alan ve çit uçlarına yakalanır. Alt ile serbest çiz. Esc ile bitir.'
+    el('postAdd').textContent =
+      postMode === 'add' ? 'Çizimi bitir' : postMode ? 'İptal' : 'Tel çit çiz'
+    if (postMode === 'add')
+      el('hint').textContent = roadStart
+        ? 'Sonraki nokta · Esc ile bitir'
+        : 'Çitin başlangıcını seç'
+  }
   if (tool === 'lanes') {
     el('postHelp').textContent =
       'Genişliği girin. Başlangıca ve her dönüş noktasına tıklayın. Her parça ayrı kaydedilir. Esc ile bitirin.'
@@ -1298,23 +1340,70 @@ function checkEquipment(next) {
     k,
   )
 }
+function snapFence(e, q) {
+  if (e.altKey || !el('snapFence').checked) return
+  const rect = v.canvas.getBoundingClientRect(),
+    cursor = [e.clientX - rect.left, e.clientY - rect.top]
+  let best = 13,
+    match
+  function consider(p, penalty = 0) {
+    const s = v.screenPoint(p)
+    if (!s) return
+    const score = dist(s, cursor) + penalty
+    if (score < best) {
+      best = score
+      match = p
+    }
+  }
+  for (const p of [
+    outline,
+    bounds,
+    ...stages,
+    ...areas.flatMap((a) => a.rings),
+  ])
+    p.forEach((a, i) => {
+      consider(a)
+      consider(closest(q, a, p[(i + 1) % p.length]), 4)
+    })
+  for (const [x, z, , , type, w, , a] of posts)
+    if (type === 'fence')
+      for (const sign of [-1, 1])
+        consider([
+          x + (sign * w * Math.cos(a)) / (2 * k),
+          z + (sign * w * Math.sin(a)) / (2 * k),
+        ])
+  return match
+}
 function pointPost(e, place) {
   lastPostPointer = e
   const point = v.floorPoint(e)
   if (!point) return v.previewPost()
   const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
-  const x = Math.round(point.x * 1000) / 1000 / k,
+  let x = Math.round(point.x * 1000) / 1000 / k,
     z = Math.round(point.z * 1000) / 1000 / k
-  if (tool === 'lanes' && !post) {
-    const width = el('roadWidth').valueAsNumber
-    if (!(width >= 0.5 && width <= 50))
+  const fence = tool === 'fences'
+  if ((tool === 'lanes' || fence) && !post) {
+    const snap = fence && snapFence(e, [x, z])
+    if (snap) [x, z] = snap
+    const height = fence ? el('fenceHeight').valueAsNumber : 0.12,
+      type = fence ? 'fence' : 'road'
+    if (fence && !(height >= 0.3 && height <= 10))
+      return notice('Çit yüksekliği 0,3–10 m olmalı')
+    const width = fence ? 0.1 : el('roadWidth').valueAsNumber
+    if (!fence && !(width >= 0.5 && width <= 50))
       return notice('Yol genişliği 0,5–50 m olmalı')
     if (!roadStart) {
       if (place) {
         roadStart = [x, z]
         el('hint').textContent = 'Sonraki noktayı seçin · Esc ile bitir'
       }
-      v.previewPost([x, z, 0.12, id, 'road', 0.5, width, 0], k, true)
+      v.previewPost(
+        [x, z, height, id, type, 0.5, fence ? 0.5 : width, 0],
+        k,
+        true,
+      )
+      if (fence)
+        tip(e, snap ? 'Sınıra veya uca hizalı' : 'Başlangıç noktası', 'valid')
       return
     }
     const [u, t] = roadStart
@@ -1322,9 +1411,9 @@ function pointPost(e, place) {
     const segment = [
       (x + u) / 2,
       (z + t) / 2,
-      0.12,
+      height,
       id,
-      'road',
+      type,
       length,
       width,
       Math.atan2(z - t, x - u),
@@ -1340,13 +1429,19 @@ function pointPost(e, place) {
     v.previewPost(segment, k, !reason)
     tip(
       e,
-      reason || fmt(length) + ' m · ' + width + ' m genişlik',
+      reason ||
+        fmt(length) +
+          (fence
+            ? snap
+              ? ' m · Hizalı'
+              : ' m'
+            : ' m · ' + width + ' m genişlik'),
       reason ? 'invalid' : 'valid',
     )
     return
   }
   const next = post ? [x, z, ...post.slice(2)] : equipment(x, z, id)
-  if (post?.[4] && tool !== 'lanes') {
+  if (post?.[4] && tool !== 'lanes' && tool !== 'fences') {
     const angle = (el('bridgeAngle').valueAsNumber * Math.PI) / 180
     if (tool === 'bridges') next[7] = bridgeAngle(x, z, angle)
     else if (angle !== 0 || next.length === 8) next[7] = angle
@@ -1367,7 +1462,7 @@ function pointPost(e, place) {
         ' m · ' +
         fmt(point.z, 3) +
         ' m' +
-        (next[4] && tool !== 'lanes'
+        (next[4] && tool !== 'lanes' && tool !== 'fences'
           ? ' · ' + fmt(((next[7] ?? 0) * 180) / Math.PI) + '°'
           : ''),
     issue ? 'invalid' : 'valid',
@@ -1392,6 +1487,7 @@ click('postAdd', () => {
   if (
     tool !== 'lights' &&
     tool !== 'lanes' &&
+    tool !== 'fences' &&
     !sizeValues().every((n) => n >= 0.05 && n <= 50)
   )
     return notice('Ölçüler 0,05–50 m arasında olmalı')
@@ -1401,6 +1497,22 @@ click('postMove', () => openLights(post, 'move'))
 click('postFocus', () =>
   v.home(k, false, { x: post[0] * k, y: post[2] / 2, z: post[1] * k }),
 )
+function savePostLabel() {
+  if (!post || postMode) return
+  const label = el('postLabel').value.trim()
+  commit(B, k, sample, true, posts, bounds, stages, measures, areas, {
+    ...postLabels,
+    [post[3]]: label,
+  })
+  notice(label ? 'Etiket kaydedildi' : 'Etiket kaldırıldı')
+}
+click('postLabelSave', savePostLabel)
+el('postLabel').onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    savePostLabel()
+  }
+}
 click('postDelete', () => savePost(null))
 el('postList').onchange = (e) =>
   openLights(posts.find((a) => a[3] === Number(e.target.value)))
@@ -1617,6 +1729,9 @@ for (const id of ['empty', 'sample'])
       id === 'sample' ? defaultPosts : posts,
       id === 'sample' ? striped : bounds,
       id === 'sample' ? regions : stages,
+      measures,
+      areas,
+      id === 'sample' ? {} : postLabels,
     )
     dialog.close()
     v.home(1)
@@ -1739,6 +1854,7 @@ el('file').onchange = async (e) => {
       importedStages,
       q.measures ?? [],
       q.areas ?? [],
+      q.postLabels ?? {},
     )
     v.home(k)
     dialog.close()
@@ -2246,6 +2362,7 @@ window.addEventListener('keydown', (e) => {
     lighting &&
     tool !== 'lights' &&
     tool !== 'lanes' &&
+    tool !== 'fences' &&
     !e.ctrlKey &&
     !e.metaKey &&
     !e.altKey &&

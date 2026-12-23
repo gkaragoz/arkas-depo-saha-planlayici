@@ -1,19 +1,18 @@
 import { filmPlan, fps } from './film-model.js'
 import { filmView } from './film-view.js'
-import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
+import { encodeMP4 } from './film-encode.js'
 import './film.css'
 
 const time = (n) =>
   [Math.floor(n / fps / 60), Math.floor(n / fps) % 60]
     .map((a) => String(a).padStart(2, '0'))
     .join(':')
-const tick = () => new Promise((r) => setTimeout(r, 0))
 export function openFilm(current) {
   if (document.getElementById('filmDialog')) return
   const dialog = document.createElement('dialog')
   dialog.id = 'filmDialog'
   dialog.innerHTML = `<header><b>Etap sunumu</b><button id="useCurrent">Mevcut plan</button><button id="filmImport">JSON seç</button><input type="file" id="filmFile" accept=".json" hidden>
- <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="0" selected>Ölçülü anlatım · 14 sn/grup</option><option value="4">Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
+ <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="0" selected>Perspektif sunum · 14 sn/grup</option><option value="4">Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
  <button class="primary" id="filmSave">MP4 indir</button><button id="filmExit" aria-label="Sunumu kapat">✕</button></header>
  <canvas id="filmScreen" width="1280" height="720"></canvas>
  <section><div id="filmChapters"></div>
@@ -199,78 +198,36 @@ export function openFilm(current) {
     abort = false
     lock(true)
     el('filmExit').textContent = 'İptal'
-    let encoder, error
     try {
       if (!film || !view) throw Error('Önce geçerli bir plan seçin.')
-      if (!window.VideoEncoder)
-        throw Error('MP4 için güncel Chrome veya Edge kullanın.')
-      const config = {
-        codec: 'avc1.42001f',
-        width: 1280,
-        height: 720,
-        framerate: fps,
-        bitrate: 5000000,
-        latencyMode: 'quality',
-        avc: { format: 'avc' },
-      }
-      if (!(await VideoEncoder.isConfigSupported(config)).supported)
-        throw Error('Bu tarayıcı H.264 kodlamayı desteklemiyor.')
-      const target = new ArrayBufferTarget()
-      const mux = new Muxer({
-        target,
-        video: { codec: 'avc', width: 1280, height: 720, frameRate: fps },
-        fastStart: 'in-memory',
-        firstTimestampBehavior: 'offset',
-      })
-      encoder = new VideoEncoder({
-        output: (chunk, meta) => {
-          try {
-            mux.addVideoChunk(chunk, meta)
-          } catch (e) {
-            error = e
-          }
+      const buffer = await encodeMP4(
+        screen,
+        film.total,
+        fps,
+        (i, retry) => {
+          if (i % 6 === 0) {
+            seek(i)
+            status.textContent =
+              (retry
+                ? 'Yazılımsal kodlayıcıyla yeniden deneniyor'
+                : 'MP4 hazırlanıyor') +
+              ' · %' +
+              Math.floor((i * 100) / film.total) +
+              ' · ' +
+              i +
+              ' / ' +
+              film.total +
+              ' kare'
+          } else view.draw(i)
         },
-        error: (e) => (error = e),
-      })
-      encoder.configure(config)
-      for (let i = 0; i < film.total; i++) {
-        if (error) throw error
-        if (abort) break
-        if (i % 6 === 0) {
-          seek(i)
-          status.textContent =
-            'MP4 hazırlanıyor · %' +
-            Math.floor((i * 100) / film.total) +
-            ' · ' +
-            i +
-            ' / ' +
-            film.total +
-            ' kare'
-          await tick()
-        } else view.draw(i)
-        const image = new VideoFrame(screen, {
-          timestamp: Math.round((i * 1e6) / fps),
-          duration:
-            Math.round(((i + 1) * 1e6) / fps) - Math.round((i * 1e6) / fps),
-        })
-        try {
-          encoder.encode(image, { keyFrame: i % 48 === 0 })
-        } finally {
-          image.close()
-        }
-        while (encoder.encodeQueueSize > 8 && !error && !abort) await tick()
-      }
-      if (abort) {
+        () => abort,
+      )
+      if (abort || !buffer) {
         status.textContent = 'MP4 oluşturma iptal edildi.'
         return
       }
-      await encoder.flush()
-      if (error) throw error
-      mux.finalize()
       const a = document.createElement('a')
-      a.href = URL.createObjectURL(
-        new Blob([target.buffer], { type: 'video/mp4' }),
-      )
+      a.href = URL.createObjectURL(new Blob([buffer], { type: 'video/mp4' }))
       a.download = 'Kartepe-Etap-Sunumu.mp4'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60000)
@@ -279,7 +236,6 @@ export function openFilm(current) {
     } catch (e) {
       status.textContent = 'Video oluşturulamadı. ' + e.message
     } finally {
-      if (encoder && encoder.state !== 'closed') encoder.close()
       writing = false
       lock(false)
       el('filmExit').textContent = '✕'

@@ -72,7 +72,10 @@ try {
   await drag('center', 22, 15)
   assert.equal(await p.textContent('#areaValue'), '500,00 m²')
   await click('areaFinish')
+  await p.fill('#areaLabel', 'Bölüm <Test>')
+  await p.press('#areaLabel', 'Enter')
   const saved = (await read()).areas
+  assert.equal(saved.at(-1).label, 'Bölüm <Test>')
   assert.equal(saved.length, 2)
   await p.reload({ waitUntil: 'networkidle' })
   await click('areaTool')

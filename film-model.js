@@ -1,3 +1,4 @@
+import { anchor, validAreas } from './area-model.js'
 import { groupsFor } from './film-groups.js'
 import { planModel, corners } from './pdf-model.js'
 import { perimeterGap } from './simple-sheet.js'
@@ -69,6 +70,7 @@ export function filmPlan(data, framesPerStack = 4) {
     B: B.map((b) => ({ ...b, x: mm(b.x), z: mm(b.z), y: mm(b.y) })),
     k,
     posts,
+    postLabels: data.postLabels,
     bounds,
     stages,
   })
@@ -184,6 +186,14 @@ export function filmPlan(data, framesPerStack = 4) {
   chapter('Tamamlanan saha', site, 84)
   return {
     guided,
+    areaLabels: validAreas(data.areas)
+      ? data.areas
+          .filter((a) => a.label?.trim())
+          .map((a) => ({
+            label: a.label,
+            point: anchor(a.rings).map((n) => n * k),
+          }))
+      : [],
     m,
     site,
     rulers,

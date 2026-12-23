@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  channel: 'chrome',
+  channel: process.env.FILM_BROWSER || 'chrome',
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
@@ -20,8 +20,34 @@ try {
     p.evaluate(() => JSON.parse(localStorage.getItem('kartepe-v3')))
   const key = (s) => p.keyboard.press(s)
   const plan = await read()
+  if (process.env.FORCE_FORMAT_ERROR)
+    await p.evaluate(() => {
+      const Original = window.VideoEncoder
+      window.encoderAttempts = []
+      window.VideoEncoder = class extends Original {
+        configure(config) {
+          window.encoderAttempts.push(config.hardwareAcceleration)
+          super.configure(config)
+        }
+        encode(frame, options) {
+          if (frame.format !== 'I420') throw Error('Unnormalized input')
+          if (window.encoderAttempts.length === 1 && frame.timestamp > 220000)
+            throw new DOMException('Unexpected frame format', 'EncodingError')
+          return super.encode(frame, options)
+        }
+      }
+    })
+  await p.evaluate(() => {
+    window.captions = new Set()
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (this.canvas.id === 'filmScreen') window.captions.add(text)
+      return fill.call(this, text, ...args)
+    }
+  })
   await click('film')
   await p.waitForFunction(() => document.querySelector('#filmSeek')?.max > 0)
+  await p.evaluate(() => window.captions.clear())
   await p.setInputFiles('#filmFile', {
     name: 'check.json',
     mimeType: 'application/json',
@@ -41,6 +67,11 @@ try {
           },
         ],
         k: 1,
+        posts: [
+          [39, 17, 2, 101, 'fence', 8, 0.1, 0],
+          [47, 21, 3, 102, 'office', 6, 3],
+        ],
+        postLabels: { 101: 'Batı çiti' },
       }),
     ),
   })
@@ -57,6 +88,8 @@ try {
   await click('filmNext')
   assert.equal(await p.inputValue('#filmSeek'), '158')
   await click('filmPrev')
+  if (process.env.FILM_SHOT)
+    await p.locator('#filmScreen').screenshot({ path: process.env.FILM_SHOT })
   const [download] = await Promise.all([
     p.waitForEvent('download', { timeout: 120000 }),
     click('filmSave'),
@@ -66,6 +99,68 @@ try {
   ).readFile(await download.path())
   assert.equal(video.toString('ascii', 4, 8), 'ftyp')
   assert.ok(video.includes('avc1') && video.includes('mdat'))
+  if (process.env.FORCE_FORMAT_ERROR)
+    assert.deepEqual(await p.evaluate(() => window.encoderAttempts), [
+      'no-preference',
+      'prefer-software',
+    ])
+  const duration = await p.evaluate(
+    () => (+document.querySelector('#filmSeek').max + 1) / 24,
+  )
+  await p.evaluate(() => {
+    const i = document.createElement('input')
+    i.type = 'file'
+    i.id = 'verifyFile'
+    document.body.append(i)
+  })
+  await p.setInputFiles('#verifyFile', await download.path())
+  const playback = await p.evaluate(async () => {
+    const v = document.createElement('video')
+    v.muted = true
+    v.src = URL.createObjectURL(document.querySelector('#verifyFile').files[0])
+    document.body.append(v)
+    try {
+      await v.play()
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(Error('Playback stalled')), 8000)
+        v.ontimeupdate = () => {
+          if (v.currentTime > 0.15) {
+            clearTimeout(t)
+            resolve()
+          }
+        }
+      })
+      v.pause()
+      for (const time of [v.duration / 2, v.duration - 0.1]) {
+        await new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(Error('Seek stalled')), 8000)
+          v.onseeked = () => {
+            clearTimeout(t)
+            resolve()
+          }
+          v.currentTime = time
+        })
+      }
+      return [v.videoWidth, v.videoHeight, v.duration, v.error?.message || '']
+    } finally {
+      URL.revokeObjectURL(v.src)
+      v.remove()
+    }
+  })
+  console.log('Decoded MP4', playback)
+  assert.deepEqual(playback.slice(0, 2), [1280, 720])
+  assert.ok(Math.abs(playback[2] - duration) < 0.05)
+  assert.equal(playback[3], '')
+  const captions = await p.evaluate(() => Array.from(window.captions))
+  assert.ok(captions.includes('Örnek') && captions.includes('Batı çiti'))
+  assert.ok(
+    captions.every((c) =>
+      ['Örnek', 'Batı çiti', 'Google Maps · Yaklaşık saha referansı'].includes(
+        c,
+      ),
+    ),
+    JSON.stringify(captions),
+  )
   await click('filmExit')
   assert.deepEqual(await read(), plan)
   assert.deepEqual(errors, [])

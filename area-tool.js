@@ -149,6 +149,8 @@ export function createAreaTool(view, read, save, stop) {
     el('areaRemovePoint').textContent =
       mode === 'draw' ? 'Son noktayı sil' : 'Köşeyi sil'
     el('areaCancel').hidden = !mode && !selected
+    el('areaLabelForm').hidden = !selected
+    el('areaLabel').value = current()?.label || ''
     el('adaptRow').hidden = !current() || !!proposal
     el('areaHide').textContent = hidden ? 'Göster' : 'Gizle'
     el('areaHeading').textContent = 'Kayıtlı alanlar (' + areas.length + ')'
@@ -159,7 +161,11 @@ export function createAreaTool(view, read, save, stop) {
         pick = document.createElement('button'),
         del = document.createElement('button')
       pick.textContent =
-        'A' + a.id + '  ·  ' + 'Net ' + fmt(stats(a.rings).usable) + ' m²'
+        (a.label || 'A' + a.id) +
+        '  ·  ' +
+        'Net ' +
+        fmt(stats(a.rings).usable) +
+        ' m²'
       pick.className = a.id === selected ? 'on' : ''
       pick.onclick = () => select(a)
       del.textContent = 'Sil'
@@ -486,7 +492,7 @@ export function createAreaTool(view, read, save, stop) {
           )
         : q[1]
       const { gross, usable, excluded } = stats(rings)
-      const label = 'A' + a.id + ' · Net ' + fmt(usable) + ' m²'
+      const label = (a.label || 'A' + a.id) + ' · Net ' + fmt(usable) + ' m²'
       const extra = excluded >= 0.005 ? 'Brüt ' + fmt(gross) + ' m²' : ''
       const w = Math.max(label.length, extra.length) * 7.5 + 15
       html +=
@@ -509,7 +515,10 @@ export function createAreaTool(view, read, save, stop) {
           ? '<text y="-13" fill="white" font-size="11">' + extra + '</text>'
           : '') +
         '<text y="4" fill="white">' +
-        label +
+        label
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;') +
         '</text></g>'
       if (on) {
         pts.forEach((p, r) =>
@@ -564,6 +573,10 @@ export function createAreaTool(view, read, save, stop) {
   el('areaClose').onclick = stop
   el('areaCancel').onclick = () => begin('')
   el('areaRemovePoint').onclick = removePoint
+  el('areaLabelForm').onsubmit = (e) => {
+    e.preventDefault()
+    if (selected) store({ ...current(), label: el('areaLabel').value.trim() })
+  }
   el('areaHide').onclick = () => {
     hidden = !hidden
     if (hidden) reset()

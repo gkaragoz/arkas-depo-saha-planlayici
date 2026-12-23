@@ -1,19 +1,11 @@
+import { addFence } from './fence.js'
 import { drawBuilding } from './building.js'
-import { dimensions } from './film-dimensions.js'
-import { explain, explainCamera } from './film-explainer.js'
 import * as T from 'three'
 import { aerial } from './imagery.js'
-import { frameAt, typeName } from './film-model.js'
-import { pad } from './pdf-model.js'
+import { frameAt } from './film-model.js'
 const ink = '#122b46',
-  muted = '#536d87',
-  blue = '#205bec',
   teal = '#00846c',
   white = '#ffffff'
-const fmt = (n) =>
-  Number.isFinite(n)
-    ? n.toLocaleString('tr-TR', { maximumFractionDigits: 3 }) + ' m'
-    : '—'
 const ease = (f) => {
   const t = Math.min(1, Math.max(0, f))
   return t * t * (3 - 2 * t)
@@ -26,7 +18,11 @@ function fit(p) {
     r = Math.max(...x),
     t = Math.min(...z),
     b = Math.max(...z)
-  return [(l + r) / 2, (t + b) / 2, Math.max(65, (r - l) * 1.21, (b - t) * 1.6)]
+  return [
+    (l + r) / 2,
+    (t + b) / 2,
+    Math.max(65, (r - l) * 1.38, (b - t) * 2.15),
+  ]
 }
 function focus(f, c, t) {
   const z = c.zone,
@@ -39,13 +35,13 @@ function focus(f, c, t) {
 export async function filmView(f, canvas) {
   const ctx = canvas.getContext('2d', { alpha: false })
   const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 2400)
+    cam = new T.PerspectiveCamera(38, 1280 / 720, 0.2, 4000)
   const render = new T.WebGLRenderer({
     antialias: true,
     alpha: false,
     preserveDrawingBuffer: true,
   })
-  render.setSize(930, 720)
+  render.setSize(1280, 720)
   scene.background = new T.Color('#dfe8ef')
   const sun = new T.DirectionalLight(0xfff8e6, 2.1)
   sun.position.set(-100, 160, 80)
@@ -69,7 +65,8 @@ export async function filmView(f, canvas) {
   }
   for (const a of f.m.equipment) {
     const { x, z, w, d, color, angle, type } = a
-    if (type === 'lamp') {
+    if (type === 'fence') addFence(scene, a)
+    else if (type === 'lamp') {
       block(x, 0, z, 0.19, a.h, 0.19, ink)
       block(x, a.h, z, 1.6, 0.25, 0.45, white)
     } else if (type === 'road' || type === 'walk') {
@@ -118,45 +115,50 @@ export async function filmView(f, canvas) {
   }
   f.boxes.forEach((_, i) => put(i))
   let prior = []
-  const draw = (
-    s,
-    x,
-    y,
-    size = 16,
-    col = ink,
-    bold = 550,
-    max = 300,
-    align = 'left',
-  ) => {
-    ctx.font = bold + ' ' + size + 'px "Inter Variable",Arial,sans-serif'
-    ctx.fillStyle = col
-    ctx.textAlign = align
-    ctx.fillText(s, x, y, max)
+  function pos(x, z, h = 0) {
+    const p = new T.Vector3(x, h, z).project(cam)
+    if (Math.abs(p.z) > 1) return [NaN, NaN]
+    return [640 + 640 * p.x, 360 - 360 * p.y]
   }
-  function rect(x, y, w, h, c, r = 0) {
-    ctx.fillStyle = c
+  const placed = []
+  function badge(text, x, y, accent = false) {
+    if (!text || !Number.isFinite(x + y)) return
+    const size = accent ? 21 : 16
+    ctx.font = '650 ' + size + 'px "Inter Variable",Arial,sans-serif'
+    const w = Math.min(510, Math.ceil(ctx.measureText(text).width) + 30),
+      h = size + 18
+    if (x < 0 || x > 1280 || y < 0 || y > 720) return
+    x = Math.max(w / 2 + 12, Math.min(1268 - w / 2, x))
+    y = Math.max(h / 2 + 12, Math.min(708 - h / 2, y))
+    if (
+      placed.some(
+        ([u, v, a, b]) =>
+          Math.abs(x - u) < (w + a) / 2 + 6 &&
+          Math.abs(y - v) < (h + b) / 2 + 5,
+      )
+    )
+      return
+    placed.push([x, y, w, h])
+    ctx.fillStyle = accent ? '#1655dcef' : '#102944eb'
     ctx.beginPath()
-    ctx.roundRect(x, y, w, h, r)
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, 9)
     ctx.fill()
+    ctx.fillStyle = 'white'
+    ctx.textAlign = 'center'
+    ctx.fillText(text, x, y + size * 0.35, w - 22)
   }
-  function pos([x, z], h = 0.2) {
-    const a = new T.Vector3(x, h, z).project(cam)
-    return [815 + 465 * a.x, 360 - 360 * a.y]
-  }
-  function line(p, col, width = 2, fill) {
-    ctx.beginPath()
-    p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-    if (fill) {
-      ctx.closePath()
-      ctx.fillStyle = fill
-      ctx.fill()
-    }
-    ctx.lineWidth = width
-    ctx.strokeStyle = col
-    ctx.stroke()
-  }
+  const labels = (s) => [
+    ...new Set(
+      [s.stackLabel, ...s.items.flatMap((b) => [b.stackLabel, b.label])].filter(
+        (s) => typeof s === 'string' && s.trim(),
+      ),
+    ),
+  ]
+  const named = f.m.stacks
+    .map((s) => ({ s, names: labels(s) }))
+    .filter((a) => a.names.length)
   function drawFrame(frame) {
-    const { c, z, t, active, done, count, lift, fraction } = frameAt(f, frame)
+    const { c, z, t, active, count, lift, fraction } = frameAt(f, frame)
     let [x, y, width] = focus(f, c, t)
     // Ease out to the overview before moving to the next chapter.
     const out = z ? ease((t - c.end + 24) / 24) : 0
@@ -165,299 +167,80 @@ export async function filmView(f, canvas) {
     y = mix(y, overview[1], out)
     width = mix(width, overview[2], out)
     const guided = active?.parts
-    if (guided) [x, y, width] = explainCamera(active, fraction, [x, y, width])
-    const end = c === f.chapters.at(-1)
-    const angle = 0.14 * Math.sin((Math.PI * t) / f.total)
-    let pitch = mix(
-      1.14,
-      0.82,
-      z ? ease((t - c.start) / 36) * ease((c.end - t) / 36) : 0,
-    )
+    const phase = guided
+      ? ease(fraction / 0.1) * ease((1 - fraction) / 0.12)
+      : 0
+    const heading =
+      0.1 * Math.sin((Math.PI * t) / f.total) +
+      phase * 0.24 * Math.sin(Math.PI * fraction)
+    const pitch =
+      mix(
+        1.1,
+        0.85,
+        z ? ease((t - c.start) / 36) * ease((c.end - t) / 36) : 0,
+      ) -
+      phase * 0.22 * Math.sin(Math.PI * fraction)
     if (guided) {
-      const phase = ease(fraction / 0.08) * ease((1 - fraction) / 0.065)
-      const heightView =
-        ease((fraction - 0.33) / 0.07) * ease((0.71 - fraction) / 0.07)
-      pitch = mix(pitch, mix(1.32, 0.67, heightView), phase)
+      x = mix(x, active.x, phase)
+      y = mix(y, active.z, phase)
+      width = mix(
+        width,
+        Math.max(64, active.w * 1.65, (active.d + active.height + 7) * 2.25),
+        phase,
+      )
     }
-    cam.left = -width / 2
-    cam.right = width / 2
-    cam.top = (width * 360) / 930
-    cam.bottom = -cam.top
+    const distance =
+      width / (2 * cam.aspect * Math.tan((cam.fov * Math.PI) / 360))
+    const target = guided ? mix(2, active.height / 2 + lift * 0.5, phase) : 2
     cam.position.set(
-      x + 850 * Math.cos(pitch) * Math.sin(angle),
-      850 * Math.sin(pitch),
-      y + 850 * Math.cos(pitch) * Math.cos(angle),
+      x + distance * Math.cos(pitch) * Math.sin(heading),
+      target + distance * Math.sin(pitch),
+      y + distance * Math.cos(pitch) * Math.cos(heading),
     )
-    cam.lookAt(x, 2 + 4 * ease((1.14 - pitch) / 0.32), y)
-    cam.updateProjectionMatrix()
+    cam.lookAt(x, target, y)
     for (const i of prior) put(i)
     prior = active ? active.items.map((_, i) => count + i) : []
     for (const i of prior) put(i, lift)
     cargo.count = count + prior.length
-    const landed = lift === 0 ? prior.length : 0
     cargo.instanceMatrix.needsUpdate = true
     if (cargo.instanceColor) cargo.instanceColor.needsUpdate = true
     render.render(scene, cam)
-    ctx.drawImage(render.domElement, 350, 0)
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(350, 0, 930, 720)
-    ctx.clip()
-    if (guided) {
-      ctx.restore()
-      explain({
-        g: active,
-        t: fraction,
-        z,
-        site: f.site,
-        typeName,
-        ctx,
-        pos,
-        rect,
-        draw,
-        line,
-      })
-      rect(350, 714, 930, 6, '#cbd9e9')
-      rect(350, 714, (930 * (t + 1)) / f.total, 6, blue)
-      return
-    }
-    const reserved = [],
-      badges = []
-    for (const a of f.zones) {
-      const p = a.p.map((b) => pos(b))
-      line(p, '#ffffffbc', 4, '#ffffff05')
-      line(
-        p,
-        z === a ? '#ffbb31' : '#1d4989',
-        2,
-        z === a ? '#ffbb310a' : '#ffffff02',
-      )
-      if (!active) {
-        const [cx, cy] = pos(fit(a.p))
-        if (!z || z === a) {
-          reserved.push([cx, cy, 130])
-          badges.push(() => {
-            rect(cx - 65, cy - 17, 130, 34, ink, 9)
-            draw(
-              a.name + '  ·  ' + a.items.length,
-              cx,
-              cy + 6,
-              16,
-              white,
-              700,
-              116,
-              'center',
-            )
-          })
-        }
-      }
-    }
+    ctx.drawImage(render.domElement, 0, 0)
+    placed.length = 0
+
     if (active) {
-      const b = active.items.at(-1)
-      const [cx, cy] = pos([b.x, b.z], b.y + b.h + lift + 0.3)
-      line(
-        [
-          [cx, cy],
-          [cx, cy - 28],
-        ],
-        ink,
-        2,
+      const names = labels(active)
+
+      const [u, v] = pos(
+        active.x,
+        active.z,
+        (active.height ?? Math.max(...active.items.map((b) => b.y + b.h))) +
+          lift,
       )
-      reserved.push([cx, cy - 41, 108], [cx, cy, 55])
-      badges.push(() => {
-        rect(cx - 47, cy - 54, 94, 27, ink, 7)
-        draw(active.key, cx, cy - 35, 15, white, 750, 86, 'center')
-      })
+      const pages = Math.ceil(names.length / 3)
+      const start = Math.min(pages - 1, Math.floor(fraction * pages)) * 3
+      const section = names.slice(start, start + 3)
+      const top = Math.max(40, v - 42 - 46 * (section.length - 1))
+      section.forEach((name, i) => badge(name, u, top + 46 * i, true))
     }
-    dimensions({ f, z, active, reserved, pos, line, rect, draw, fmt })
-    badges.forEach((fn) => fn())
-    ctx.restore()
-    rect(0, 0, 350, 720, white)
-    rect(0, 0, 350, 6, blue)
-    draw('SAHAPLAN   /   KARTEPE DEPO', 24, 43, 15, blue, 800)
-    draw(z ? z.name : end ? 'Son yerleşim' : 'Saha planı', 24, 98, 37, ink, 800)
-    draw(
-      z
-        ? active
-          ? 'İstif yerleşimi'
-          : z.items.length
-            ? 'Etap özeti'
-            : 'Konteyner planlanmadı'
-        : 'Konteyner yerleşim sunumu',
-      25,
-      126,
-      16,
-      muted,
-    )
-    const total = z ? z.items.length : f.boxes.length
-    const shown = z ? done + landed : total
-    rect(22, 150, 306, 112, '#eaf1ff', 15)
-    draw(
-      z ? (total ? shown + ' / ' + total : 'Boş alan') : total + ' kayıt',
-      39,
-      194,
-      32,
-      blue,
-      800,
-    )
-    draw(z ? 'Yerleşen konteyner' : 'Plandaki konteyner', 39, 219, 15, ink, 600)
-    rect(39, 236, 272, 7, '#d1dff6', 4)
-    if (total && shown) rect(39, 236, (272 * shown) / total, 7, blue, 4)
-    const row = (name, value, y) => {
-      draw(name, 25, y, 15, muted, 550, 145)
-      draw(value, 325, y, 16, ink, 730, 154, 'right')
-      line(
-        [
-          [25, y + 12],
-          [325, y + 12],
-        ],
-        '#e3eaf3',
-        1,
+
+    const visible = new Set(f.boxes.slice(0, count).map((b) => b.item.id))
+    for (const { s, names } of named) {
+      if (!s.items.some((b) => visible.has(b.id))) continue
+      badge(
+        names.join(' · '),
+        ...pos(s.x, s.z, s.items.at(-1).y + s.items.at(-1).h),
       )
     }
-    row('İstif konumu', z ? z.stacks.length : f.m.stacks.length, 297)
-    row(
-      'En yüksek istif',
-      z && !z.levels
-        ? '—'
-        : (z ? z.levels : Math.max(...f.zones.map((q) => q.levels))) + ' kat',
-      336,
-    )
-    row(
-      'Yol genişliği',
-      [
-        ...new Set(
-          (z ? z.roads : f.m.equipment.filter((a) => a.type === 'road')).map(
-            (a) => fmt(a.d),
-          ),
-        ),
-      ].join(' / ') || '—',
-      375,
-    )
-    if (z) {
-      const b = active || z
-      row('Etap sınırına', fmt(b.margin), 414)
-      row('Dış sınıra', fmt(b.edge), 453)
-      row('En yakın istife', fmt(b.gap), 492)
-    } else {
-      row('Etap sayısı', 4, 414)
-      row('Benzersiz konum / kat', total - f.overlapsCount, 453)
-      row('Çakışan kayıt', f.overlapsCount, 492)
-    }
-    rect(22, 523, 306, 122, ink, 14)
-    if (active) {
-      const b = active.items[0],
-        tiers = active.items.at(-1).tier
-      const duplicate = active.items.some((a) => a.overlap)
-      draw(
-        active.key +
-          '   /   ' +
-          [...new Set(active.items.map(typeName))].join(' + ') +
-          '   /   ' +
-          tiers +
-          ' kat',
-        38,
-        554,
-        18,
-        white,
-        750,
-        270,
-      )
-      draw(
-        [active.stackLabel, ...active.items.map((a) => a.label)]
-          .filter(Boolean)
-          .join(' · ') || 'İstif · ' + active.items.length + ' kayıt',
-        38,
-        583,
-        16,
-        '#cee1ff',
-        550,
-        270,
-      )
-      draw(
-        duplicate
-          ? 'Aynı konum ve katta kayıt var'
-          : fmt(b.w) +
-              ' × ' +
-              fmt(b.d) +
-              ' × ' +
-              fmt(active.items.at(-1).y + active.items.at(-1).h),
-        38,
-        618,
-        14,
-        duplicate ? '#ffd272' : '#92edd4',
-        650,
-        270,
-      )
-    } else {
-      const types = z
-        ? [...z.types]
-        : f.zones.map((a) => [a.name, a.items.length])
-      if (!types.length) draw('Boş etap', 38, 590, 21, white, 700)
-      const list = types.length
-        ? types.slice(
-            (Math.floor((t - c.start) / 36) % Math.ceil(types.length / 4)) * 4,
-          )
-        : []
-      list.slice(0, 4).forEach(([name, n], i) => {
-        draw(name, 38, 549 + i * 25, 15, '#d1e4fb', 600, 193)
-        draw(n + ' adet', 312, 549 + i * 25, 15, white, 750, 80, 'right')
-      })
-    }
-    draw(
-      active
-        ? 'Mesafeler seçili istif içindir.'
-        : z
-          ? 'En kısa kenar mesafeleri gösterilir.'
-          : 'Plan verisi · Zemin mesafeleri',
-      25,
-      678,
-      14,
-      muted,
-      550,
-    )
-    draw(
-      z?.outside
-        ? z.outside + ' istif en yakın etaba dahil edildi.'
-        : 'Kartepe  /  Kocaeli',
-      25,
-      701,
-      13,
-      muted,
-    )
-    rect(372, 21, 248, 40, ink, 10)
-    draw(
-      pad(f.chapters.indexOf(c) + 1) + '   /   ' + c.name,
-      388,
-      47,
-      16,
-      white,
-      700,
-      218,
-    )
-    rect(1030, 21, 226, 40, white, 10)
-    draw(
-      count + landed + ' / ' + f.boxes.length + '  •  Toplam yerleşen',
-      1143,
-      47,
-      15,
-      blue,
-      760,
-      207,
-      'center',
-    )
-    rect(373, 666, 292, 30, '#122b46ed', 8)
-    draw(
-      'Google Maps  ·  Yaklaşık saha referansı',
-      388,
-      686,
-      13,
-      white,
-      600,
-      270,
-    )
-    rect(350, 714, 930, 6, '#cbd9e9')
-    rect(350, 714, (930 * (t + 1)) / f.total, 6, blue)
+    for (const a of f.m.equipment)
+      if (a.label) badge(a.label, ...pos(a.x, a.z, a.h + 0.5))
+    for (const a of f.areaLabels) badge(a.label, ...pos(...a.point))
+    ctx.font = '500 12px "Inter Variable",Arial,sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#102944ce'
+    ctx.fillRect(0, 696, 268, 24)
+    ctx.fillStyle = '#fff'
+    ctx.fillText('Google Maps · Yaklaşık saha referansı', 12, 713)
   }
   return {
     draw: drawFrame,
@@ -467,6 +250,7 @@ export async function filmView(f, canvas) {
         o.material?.map?.dispose()
         o.material?.dispose()
       })
+      for (const o of scene.children) if (o.isGroup) o.dispose?.()
       cargo.dispose()
       render.dispose()
       render.forceContextLoss()

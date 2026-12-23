@@ -1213,6 +1213,38 @@ aside.editing #art {
   line-height: 1.55;
   margin: 0;
 }
+.planning #tools #fences {
+  display: none;
+}
+.postLabels,
+#fenceRow:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.postLabels input,
+#fenceHeight {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #dce3ed;
+  padding: 8px;
+  border-radius: 8px;
+  font: inherit;
+}
+#fenceHeight {
+  display: block;
+  width: 90px;
+}
+#fenceRow label {
+  font-size: 12px;
+}
+#postLabelSave {
+  color: #1b55c9;
+  background: #eef4ff;
+  padding: 8px;
+  border-radius: 8px;
+}
 #postActions .actions {
   grid-template-columns: repeat(3, 1fr);
   margin: 10px 0 0;
@@ -1500,6 +1532,14 @@ header button,
   background: #243655;
   color: white;
   box-shadow: 0 2px 5px #22334945;
+}
+.lampBadge.named {
+  max-width: 230px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 6px;
 }
 .lampBadge.active {
   background: #175aff;

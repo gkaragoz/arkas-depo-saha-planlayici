@@ -1,3 +1,4 @@
+import { addFence } from './fence.js'
 import { drawBuilding } from './building.js'
 import { traffic } from './traffic.js'
 import * as T from 'three'
@@ -540,7 +541,7 @@ function rotatedParts(x, z, a = 0) {
       -a,
     )
 }
-export function drawPosts(posts, selected, editing) {
+export function drawPosts(posts, selected, editing, labels = {}) {
   clear(lamps)
   badges.forEach((b) => b.remove())
   badges = []
@@ -548,7 +549,14 @@ export function drawPosts(posts, selected, editing) {
   for (const post of posts) {
     const [x, z, h, id] = post
     const active = post === selected
-    if (post[4] === 'road') {
+    if (post[4] === 'fence')
+      addFence(
+        lamps,
+        { ...footprint(post, land.scale.x), h },
+        land.scale.x,
+        active,
+      )
+    else if (post[4] === 'road') {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x,
         a = post[7],
@@ -724,6 +732,7 @@ export function drawPosts(posts, selected, editing) {
       const badge = document.createElement('span')
       badge.textContent =
         ({
+          fence: 'Ç',
           building: 'B',
           bridge: 'T',
           office: 'O',
@@ -732,6 +741,10 @@ export function drawPosts(posts, selected, editing) {
           large: '⚡',
         }[post[4]] || '') + id
       badge.className = 'lampBadge' + (active ? ' active' : '')
+      if (labels[id]) {
+        badge.textContent = labels[id]
+        badge.classList.add('named')
+      }
       canvas.parentElement.append(badge)
       badges.push(badge)
     }

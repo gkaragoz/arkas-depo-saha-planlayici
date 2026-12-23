@@ -59,6 +59,7 @@ export function placement({
       q,
       reason:
         {
+          fence: 'Tel çit',
           building: 'Bina',
           office: 'Konteyner ofis',
           bridge: 'Kantar',

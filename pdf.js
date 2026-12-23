@@ -411,7 +411,11 @@ export async function downloadPlan(snapshot) {
         .sort((a, b) => Number(b.type === 'road') - Number(a.type === 'road'))
       for (const a of visibleObjects) {
         const [x, y] = pos([a.x, a.z])
-        if (a.type === 'lamp') {
+        if (a.type === 'fence') {
+          const dx = (Math.cos(a.angle) * a.w * r) / 2,
+            dy = (Math.sin(a.angle) * a.w * r) / 2
+          line(x - dx, y - dy, x + dx, y + dy, a.color, 0.7)
+        } else if (a.type === 'lamp') {
           doc
             .setDrawColor(navy)
             .setFillColor(white)
@@ -481,7 +485,7 @@ export async function downloadPlan(snapshot) {
         const project = ([x, z]) => pos([x * m.k, z * m.k])
         for (const ring of plot.rings) poly(ring.map(project), '#008665', 0.55)
         label(
-          'A' + plot.id + ' · Net ' + n(plot.usable, 2) + ' m²',
+          (plot.label || 'A' + plot.id) + ' · Net ' + n(plot.usable, 2) + ' m²',
           ...project(anchor(plot.rings)),
           '#00675c',
           9,
@@ -597,9 +601,11 @@ export async function downloadPlan(snapshot) {
           label(
             ground && a.type === 'road'
               ? a.key + ' · ' + n(a.d, 2) + ' m yol'
-              : a.floors
-                ? a.key + ' · ' + a.floors + ' kat'
-                : a.key,
+              : a.label
+                ? a.key + ' · ' + a.label
+                : a.floors
+                  ? a.key + ' · ' + a.floors + ' kat'
+                  : a.key,
             x,
             y,
             navy,
@@ -792,7 +798,7 @@ export async function downloadPlan(snapshot) {
     ['Alan', 'Çevre (m)', 'Brüt (m²)', 'Engel ve hariç alan (m²)', 'Net (m²)'],
     [35, 55, 55, 100, 55],
     plots.map((p) => [
-      'A' + p.id,
+      'A' + p.id + (p.label ? ' · ' + p.label : ''),
       ...[perimeter(p.rings, m.k), p.gross, p.excluded, p.usable].map((v) =>
         n(v, 2),
       ),
@@ -824,7 +830,8 @@ export async function downloadPlan(snapshot) {
     [24, 54, 24, 35, 35, 29, 29, 30, 26, 32],
     objects.map((a) => [
       a.key,
-      a.floors ? a.name + ' × ' + n(a.h / a.floors, 3) + ' m' : a.name,
+      (a.floors ? a.name + ' × ' + n(a.h / a.floors, 3) + ' m' : a.name) +
+        (a.label ? ' · ' + a.label : ''),
       a.ref,
       n(a.x),
       n(a.z),
@@ -836,7 +843,7 @@ export async function downloadPlan(snapshot) {
     ]),
     [
       'D   Direk     P   Pano     O   Ofis     T   Kantar',
-      'Y   Araç yolu     W   Yaya yolu     B   Bina',
+      'Y   Araç yolu     W   Yaya yolu     B   Bina     Ç   Tel çit',
       'Boy ekseninin yönü açı sütunundadır.',
     ],
   )
