@@ -1,4 +1,5 @@
 import { dimensions } from './film-dimensions.js'
+import { explain, explainCamera } from './film-explainer.js'
 import * as T from 'three'
 import { aerial } from './imagery.js'
 import { frameAt, typeName } from './film-model.js'
@@ -153,7 +154,7 @@ export async function filmView(f, canvas) {
     ctx.stroke()
   }
   function drawFrame(frame) {
-    const { c, z, t, active, done, count, lift } = frameAt(f, frame)
+    const { c, z, t, active, done, count, lift, fraction } = frameAt(f, frame)
     let [x, y, width] = focus(f, c, t)
     // Ease out to the overview before moving to the next chapter.
     const out = z ? ease((t - c.end + 24) / 24) : 0
@@ -161,13 +162,21 @@ export async function filmView(f, canvas) {
     x = mix(x, overview[0], out)
     y = mix(y, overview[1], out)
     width = mix(width, overview[2], out)
+    const guided = active?.parts
+    if (guided) [x, y, width] = explainCamera(active, fraction, [x, y, width])
     const end = c === f.chapters.at(-1)
     const angle = 0.14 * Math.sin((Math.PI * t) / f.total)
-    const pitch = mix(
+    let pitch = mix(
       1.14,
       0.82,
       z ? ease((t - c.start) / 36) * ease((c.end - t) / 36) : 0,
     )
+    if (guided) {
+      const phase = ease(fraction / 0.08) * ease((1 - fraction) / 0.065)
+      const heightView =
+        ease((fraction - 0.33) / 0.07) * ease((0.71 - fraction) / 0.07)
+      pitch = mix(pitch, mix(1.32, 0.67, heightView), phase)
+    }
     cam.left = -width / 2
     cam.right = width / 2
     cam.top = (width * 360) / 930
@@ -192,6 +201,24 @@ export async function filmView(f, canvas) {
     ctx.beginPath()
     ctx.rect(350, 0, 930, 720)
     ctx.clip()
+    if (guided) {
+      ctx.restore()
+      explain({
+        g: active,
+        t: fraction,
+        z,
+        site: f.site,
+        typeName,
+        ctx,
+        pos,
+        rect,
+        draw,
+        line,
+      })
+      rect(350, 714, 930, 6, '#cbd9e9')
+      rect(350, 714, (930 * (t + 1)) / f.total, 6, blue)
+      return
+    }
     const reserved = [],
       badges = []
     for (const a of f.zones) {

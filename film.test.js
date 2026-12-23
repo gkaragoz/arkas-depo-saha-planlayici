@@ -36,3 +36,19 @@ test('Millimetre grouping flags same-height duplicates and counts empty stages',
   assert.equal(f.boxes[0].item.label, 'Yük')
   assert.throws(() => filmPlan({ B: [{}], k: 1 }))
 })
+
+test('Guided mode assembles neighboring stacks at once and pauses for measurements', () => {
+  const a = { ...demo()[0], x: 10, z: 10 },
+    b = { ...a, id: 2, z: 13 }
+  const f = filmPlan({ B: [a, b, { ...a, id: 3, y: a.h }, { ...b,id:4,y:b.h }], k: 1 }, 0)
+  const group = f.zones[0].groups[0]
+  assert.equal(group.parts.length, 2)
+  assert.equal(group.items.length, 4)
+  assert.equal(group.hi, 2)
+  assert.ok(Math.abs(group.area - 2 * a.w * a.d) < 1e-6)
+  assert.equal(f.chapters[1].step, 24 * 14)
+  const t = f.chapters[1].start + 36
+  assert.equal(frameAt(f, t).active, group)
+  assert.equal(frameAt(f, t + 220).lift, 0)
+  assert.equal(frameAt(f, t + 336).count, 4)
+})

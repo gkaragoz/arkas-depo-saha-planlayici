@@ -1,6 +1,6 @@
 import { corners } from './pdf-model.js'
 const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v)
-function boundary(b, polygon) {
+export function boundary(b, polygon) {
   let best = Infinity,
     pair
   const box = corners(b)
@@ -27,7 +27,7 @@ function boundary(b, polygon) {
     for (const v of a) p.forEach((u, i) => test(v, u, p[(i + 1) % p.length]))
   return pair
 }
-function gap(b, a) {
+export function gap(b, a) {
   const coord = (x, y, w, d) => {
     const sign = x < y ? 1 : -1
     if (Math.abs(x - y) > (w + d) / 2)

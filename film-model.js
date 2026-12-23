@@ -1,3 +1,4 @@
+import { groupsFor } from './film-groups.js'
 import { planModel, corners } from './pdf-model.js'
 import { perimeterGap } from './simple-sheet.js'
 import { striped, validPosts } from './layout.js'
@@ -130,6 +131,7 @@ export function filmPlan(data, framesPerStack = 4) {
       zone.types.set(type, (zone.types.get(type) || 0) + 1)
     }
   }
+  const guided = framesPerStack === 0
   const boxes = [],
     chapters = []
   let total = 0
@@ -161,6 +163,10 @@ export function filmPlan(data, framesPerStack = 4) {
       remaining.splice(remaining.indexOf(next), 1)
       last = next
     }
+    if (guided) {
+      z.groups = groupsFor(z, site, m.stacks)
+      z.stacks = z.groups.flatMap((g) => g.parts)
+    }
     z.items = z.stacks.flatMap((stack) =>
       stack.items.map((item) => ({ item, stack })),
     )
@@ -169,25 +175,31 @@ export function filmPlan(data, framesPerStack = 4) {
       stack.offset = base
       base += stack.items.length
     }
-    const count = z.stacks.length
-    const c = chapter(
-      z.name,
-      z.p,
-      count ? 36 + framesPerStack * count + 60 : 72,
-      z,
-    )
-    c.step = framesPerStack
+    const count = guided ? z.groups.length : z.stacks.length
+    const step = guided ? fps * 14 : framesPerStack
+    const c = chapter(z.name, z.p, count ? 36 + step * count + 60 : 72, z)
+    c.step = step
     boxes.push(...z.items)
   }
   chapter('Tamamlanan saha', site, 84)
-  return { m, site, rulers, zones, boxes, chapters, total, overlapsCount }
+  return {
+    guided,
+    m,
+    site,
+    rulers,
+    zones,
+    boxes,
+    chapters,
+    total,
+    overlapsCount,
+  }
 }
 export function frameAt(film, frame) {
   const t = Math.max(0, Math.min(film.total - 1, Math.floor(frame)))
   const c = film.chapters.find((a) => t < a.end),
     z = c.zone
   const step = z ? Math.floor((t - c.start - 36) / c.step) : -1
-  const active = z?.stacks[step] ?? null
+  const active = (z?.groups || z?.stacks)?.[step] ?? null
   const done = active ? active.offset : step < 0 ? 0 : z.items.length
   const f = active ? (t - c.start - 36 - step * c.step) / (c.step - 1) : 0
   return {
@@ -196,7 +208,12 @@ export function frameAt(film, frame) {
     done,
     active,
     count: c.base + done,
-    lift: active ? 7 * (1 - f) ** 2 : 0,
+    fraction: f,
+    lift: active
+      ? 7 *
+        (1 - Math.min(1, film.guided ? Math.max(0, (f - 0.075) / 0.065) : f)) **
+          2
+      : 0,
     t,
   }
 }

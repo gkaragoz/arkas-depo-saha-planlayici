@@ -13,11 +13,11 @@ export function openFilm(current) {
   const dialog = document.createElement('dialog')
   dialog.id = 'filmDialog'
   dialog.innerHTML = `<header><b>Etap sunumu</b><button id="useCurrent">Mevcut plan</button><button id="filmImport">JSON seç</button><input type="file" id="filmFile" accept=".json" hidden>
- <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="4" selected>Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
+ <span id="filmName"></span><select id="filmRate" aria-label="Yerleştirme temposu"><option value="0" selected>Ölçülü anlatım · 14 sn/grup</option><option value="4">Hızlı · 6 istif/sn</option><option value="6">Normal · 4 istif/sn</option><option value="12">Yavaş · 2 istif/sn</option><option value="48">İnceleme · 2 sn/istif</option></select>
  <button class="primary" id="filmSave">MP4 indir</button><button id="filmExit" aria-label="Sunumu kapat">✕</button></header>
  <canvas id="filmScreen" width="1280" height="720"></canvas>
  <section><div id="filmChapters"></div>
- <div class="filmControls"><button id="filmPlay">▶ Oynat</button><output id="filmTime"></output><input id="filmSeek" type="range" min="0" value="0" aria-label="Video zaman çizelgesi"><button id="filmPrev" title="Önceki kare">‹</button><button id="filmNext" title="Sonraki kare">›</button></div>
+ <div class="filmControls"><select id="filmGroup" aria-label="İstif grubuna git"></select><button id="filmPlay">▶ Oynat</button><output id="filmTime"></output><input id="filmSeek" type="range" min="0" value="0" aria-label="Video zaman çizelgesi"><button id="filmPrev" title="Önceki kare">‹</button><button id="filmNext" title="Sonraki kare">›</button></div>
  <p id="filmStatus" role="status"></p></section>`
   document.body.append(dialog)
   dialog.showModal()
@@ -54,6 +54,11 @@ export function openFilm(current) {
           film.chapters[i].start <= frame && frame < film.chapters[i].end,
         ),
       )
+    if (film.guided)
+      el('filmGroup').value =
+        Array.from(el('filmGroup').options).find(
+          (o) => +o.value <= frame && frame < +o.dataset.end,
+        )?.value || ''
     view.draw(frame)
   }
   function pause() {
@@ -76,6 +81,9 @@ export function openFilm(current) {
   }
   function describe() {
     status.textContent =
+      (film.guided
+        ? film.zones.reduce((n, z) => n + z.groups.length, 0) + ' grup · '
+        : '') +
       film.boxes.length +
       ' kayıt · ' +
       film.m.stacks.length +
@@ -98,6 +106,22 @@ export function openFilm(current) {
       source = data
       el('filmName').textContent = name
       slider.max = f.total - 1
+      const menu = el('filmGroup')
+      menu.hidden = !f.guided
+      menu.replaceChildren(new Option('Gruba git', ''))
+      for (const c of f.chapters)
+        for (const g of c.zone?.groups || []) {
+          const start = c.start + 36 + (g.index - 1) * c.step
+          const option = new Option(c.name + ' · Grup ' + g.index, start)
+          option.dataset.end = start + c.step
+          menu.append(option)
+        }
+      menu.onchange = () => {
+        if (menu.value) {
+          pause()
+          seek(+menu.value + Math.round(fps * 2))
+        }
+      }
       el('filmChapters').replaceChildren(
         ...f.chapters.map((c) => {
           const b = document.createElement('button')
