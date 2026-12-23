@@ -62,7 +62,7 @@
   border-radius: 10px;
 }
 #measurePanel #measureLabel {
-  width: 0;
+  width: 100%;
   height: 34px;
 }
 #measurePanel #measureLabelForm {

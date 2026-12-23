@@ -90,6 +90,10 @@ export function createRuler(v, read, save, stop) {
     return b
   }
   const tags = () => normalizeLabels(read().measures, read().measureLabels)
+  el('measureLabelDelete').onclick = () => {
+    el('measureLabel').value = ''
+    el('measureLabelForm').requestSubmit()
+  }
   el('measureLabelForm').onsubmit = (e) => {
     e.preventDefault()
     if (selected < 0) return
@@ -153,6 +157,11 @@ export function createRuler(v, read, save, stop) {
     const captions = tags(),
       rowTags = captions[selected] || []
     el('measureLabelForm').hidden = selected < 0
+    const named =
+      segment < 0 ? rowTags.filter(Boolean).length : Number(!!rowTags[segment])
+    el('measureLabelDelete').hidden = !named
+    el('measureLabelDelete').textContent =
+      named > 1 ? 'Tüm parça etiketlerini sil (' + named + ')' : 'Etiketi sil'
     el('measureLabel').placeholder =
       segment >= 0
         ? 'Parça etiketi'

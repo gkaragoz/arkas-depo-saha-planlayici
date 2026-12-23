@@ -74,6 +74,11 @@ try {
   await click('areaFinish')
   await p.fill('#areaLabel', 'Bölüm <Test>')
   await p.press('#areaLabel', 'Enter')
+  await click('areaLabelDelete')
+  assert.ok(!(await read()).areas.at(-1).label)
+  assert.equal((await read()).areas.length, 2)
+  await p.fill('#areaLabel', 'Bölüm <Test>')
+  await p.press('#areaLabel', 'Enter')
   const saved = (await read()).areas
   assert.equal(saved.at(-1).label, 'Bölüm <Test>')
   assert.equal(saved.length, 2)

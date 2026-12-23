@@ -1,3 +1,4 @@
+import { cargoLabels, labelTargets } from './scene-labels.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { outline, striped, area, slots, demo, fits, above } from './layout.js'
@@ -175,4 +176,22 @@ test('Delete only selected IDs and settle mixed-height stacks without changing h
   const multiple = removeContainers(original, [a, b])
   assert.deepEqual(multiple.list, [{ ...c, y: 0 }, d])
   assert.equal(removeContainers(original, original).list.length, 0)
+})
+test('Label deletion isolates remote names and preserves explicit assignments', () => {
+  const boxes = [10, 17, 60, 80].map((x, id) => ({
+    id,
+    x,
+    y: 0,
+    z: 20,
+    w: 6,
+    d: 2,
+    h: 3,
+    label: 'A',
+  }))
+  const scope = () =>
+    labelTargets(boxes, [boxes[0]], 'label', cargoLabels(boxes, true))
+  assert.deepEqual(scope().targets, boxes.slice(0, 2))
+  boxes[0].labelBatch = boxes[2].labelBatch = 'first'
+  boxes[1].labelBatch = 'second'
+  assert.deepEqual(scope().targets, [boxes[0], boxes[2]])
 })

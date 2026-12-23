@@ -151,6 +151,7 @@ export function createAreaTool(view, read, save, stop) {
     el('areaCancel').hidden = !mode && !selected
     el('areaLabelForm').hidden = !selected
     el('areaLabel').value = current()?.label || ''
+    el('areaLabelDelete').hidden = !el('areaLabel').value
     el('adaptRow').hidden = !current() || !!proposal
     el('areaHide').textContent = hidden ? 'Göster' : 'Gizle'
     el('areaHeading').textContent = 'Kayıtlı alanlar (' + areas.length + ')'
@@ -573,6 +574,9 @@ export function createAreaTool(view, read, save, stop) {
   el('areaClose').onclick = stop
   el('areaCancel').onclick = () => begin('')
   el('areaRemovePoint').onclick = removePoint
+  el('areaLabelDelete').onclick = () => {
+    if (selected) store({ ...current(), label: '' })
+  }
   el('areaLabelForm').onsubmit = (e) => {
     e.preventDefault()
     if (selected) store({ ...current(), label: el('areaLabel').value.trim() })

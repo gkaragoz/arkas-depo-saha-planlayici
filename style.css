@@ -1239,6 +1239,33 @@ aside.editing #art {
 .planning #tools #fences {
   display: none;
 }
+.postLabels:has(.labelDelete) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.labelDeletes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.labelDeletes:empty {
+  display: none;
+}
+.postLabels .labelDelete,
+#labelDialog .labelDelete {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: #b42332;
+  background: #fff0f1;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.postLabels .labelDelete:hover,
+#labelDialog .labelDelete:hover {
+  background: #ffe0e4;
+}
 .postLabels,
 #fenceRow:not([hidden]) {
   display: flex;

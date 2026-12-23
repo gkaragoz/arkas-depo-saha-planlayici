@@ -202,6 +202,14 @@
             aria-label="Cetvel etiketi"
             placeholder="Ölçü etiketi"
           /><button id="measureLabelSave">Kaydet</button>
+          <button
+            type="button"
+            id="measureLabelDelete"
+            class="labelDelete"
+            hidden
+          >
+            Etiketi sil
+          </button>
         </form>
         <div id="measureList"></div>
       </section>
@@ -247,6 +255,9 @@
             placeholder="Alan etiketi"
             maxlength="70"
           /><button>Kaydet</button>
+          <button type="button" id="areaLabelDelete" class="labelDelete" hidden>
+            Etiketi sil
+          </button>
         </form>
         <label id="adaptRow"
           ><input type="checkbox" id="areaAdapt" checked /> Taşırken boşluğa
@@ -356,6 +367,14 @@
                 placeholder="Etiket ekle"
               ></textarea
               ><button id="postLabelSave">Kaydet</button>
+              <button
+                type="button"
+                id="postLabelDelete"
+                class="labelDelete"
+                hidden
+              >
+                Etiketi sil
+              </button>
             </div>
             <div class="actions">
               <button id="postFocus"><i data-lucide="focus"></i>Odakla</button>
@@ -613,6 +632,7 @@
             maxlength="70"
             placeholder="Örn. İhracat 24A"
         /></label>
+        <div id="containerLabelActions" class="labelDeletes"></div>
         <label
           >İstif etiketi<input
             id="stackLabel"
@@ -620,10 +640,11 @@
             maxlength="70"
             placeholder="Örn. Alt istif"
         /></label>
+        <div id="stackLabelActions" class="labelDeletes"></div>
         <datalist id="labelOptions"></datalist>
         <p>
           Aynı istif etiketini taşıyan tabanlar PDF’de birlikte gösterilir.
-          Etiketi kaldırmak için alanı boşaltıp kaydedin.
+          Silme işlemi hemen uygulanır. Ctrl+Z ile geri alabilirsiniz.
         </p>
         <div class="actions">
           <button type="button" id="cancelLabels">İptal</button

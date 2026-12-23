@@ -1,3 +1,4 @@
+import { cargoLabels, labelTargets } from './scene-labels.js'
 import { managePresentation } from './presentation.js'
 import { timingMap } from './cue-list.js'
 import { createAreaTool } from './area-tool.js'
@@ -376,7 +377,51 @@ function editLabels() {
     ...[...options].map((s) => new Option(s, s)),
   )
   const dirty = new Set()
+  const groups = cargoLabels(B, true)
   for (const [id, key, items] of fields) {
+    const actions = el(id + 'Actions')
+    actions.replaceChildren()
+    const { direct, targets } = labelTargets(B, items, key, groups)
+    function addDelete(list, caption) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'labelDelete'
+      button.textContent = caption
+      button.onclick = () => {
+        const ids = new Set(list.map((b) => b.id))
+        const updated = B.map((b) => {
+          if (!ids.has(b.id)) return b
+          const next = { ...b }
+          delete next[key]
+          delete next[key + 'Batch']
+          return next
+        })
+        const pending = fields.find(
+          ([, other]) => other !== key && dirty.has(other),
+        )
+        const draft = pending && el(pending[0]).value
+        el('labelDialog').close()
+        commit(updated, k, false, true)
+        if (pending) {
+          editLabels()
+          const input = el(pending[0])
+          input.value = draft
+          input.oninput()
+          input.focus()
+        }
+        notice(ids.size + ' etiket silindi · Ctrl+Z ile geri al')
+      }
+      actions.append(button)
+    }
+    if (direct.length)
+      addDelete(
+        direct,
+        direct.length === 1
+          ? 'Etiketi sil'
+          : 'Seçili etiketleri sil (' + direct.length + ')',
+      )
+    if (targets.length > direct.length)
+      addDelete(targets, 'Grup etiketini sil (' + targets.length + ')')
     const input = el(id)
     const values = new Set(items.map((a) => a[key] || ''))
     input.value = values.size === 1 ? [...values][0] : ''
@@ -394,8 +439,11 @@ function editLabels() {
     for (const [id, key, items] of fields) {
       if (!dirty.has(key)) continue
       const value = el(id).value.trim()
+      const batch = value && items.length > 1 ? crypto.randomUUID() : null
       for (const a of items) {
         const next = changes.get(a) || { ...a }
+        if (batch) next[key + 'Batch'] = batch
+        else delete next[key + 'Batch']
         if (value) next[key] = value
         else delete next[key]
         changes.set(a, next)
@@ -487,6 +535,12 @@ function nudge(x, z, rotate = false) {
 let clipboard = [],
   pull,
   lastRun
+function freshCopy(item, id) {
+  const copy = { ...item, id }
+  delete copy.labelBatch
+  delete copy.stackLabelBatch
+  return copy
+}
 function copySelection() {
   clipboard = snapshot(group())
   notice(clipboard.length + ' konteyner kopyalandı · Ctrl+V ile yerleştir')
@@ -514,7 +568,7 @@ function insertCopies(items) {
   if (B.length + items.length > 5000)
     return notice('Plan sınırı · 5.000 konteyner')
   const id = nextId()
-  const added = items.map((a, i) => ({ ...a, id: id + i }))
+  const added = items.map((a, i) => freshCopy(a, id + i))
   reset()
   picked = added
   selected = added[0]
@@ -1034,6 +1088,8 @@ function update() {
       const q = { ...b, id: nextId(), y: b.y + b.h }
       delete q.label
       delete q.stackLabel
+      delete q.labelBatch
+      delete q.stackLabelBatch
       selected = q
       commit([...B, q])
     })
@@ -1243,6 +1299,7 @@ function renderLights() {
   el('postList').value = post?.[3] ?? ''
   el('postList').title = el('postList').selectedOptions[0]?.text || ''
   el('postLabel').value = postLabels[post?.[3]] || ''
+  el('postLabelDelete').hidden = !el('postLabel').value
   el('fenceRow').hidden = tool !== 'fences' || postMode === 'move'
   el('postActions').hidden = !post || !!postMode
   if (post)
@@ -1548,6 +1605,10 @@ function savePostLabel() {
   notice(label ? 'Etiket kaydedildi' : 'Etiket kaldırıldı')
 }
 click('postLabelSave', savePostLabel)
+click('postLabelDelete', () => {
+  el('postLabel').value = ''
+  savePostLabel()
+})
 el('postLabel').onkeydown = (e) => {
   if (e.key === 'Enter') {
     e.preventDefault()
@@ -1967,7 +2028,10 @@ function finish(e) {
   }
   const old = selected
   const b = { ...q, id: old?.id ?? nextId() }
-  if (b.y) delete b.stackLabel
+  if (b.y) {
+    delete b.stackLabel
+    delete b.stackLabelBatch
+  }
   if (old && b.y) {
     const support = obstacles.find((a) => above(a, [b]))
     if (
@@ -2097,7 +2161,7 @@ function endPull(requested = 0) {
   const id = nextId()
   const copies = p.result
     .slice(0, Math.max(0, count))
-    .map((b, i) => ({ ...b, id: id + i }))
+    .map((b, i) => freshCopy(b, id + i))
   const removed = new Set(count < 0 ? p.tail.slice(count) : [])
   const tail = [...p.tail.filter((a) => !removed.has(a)), ...copies]
   selected = tail.at(-1) ?? p.base

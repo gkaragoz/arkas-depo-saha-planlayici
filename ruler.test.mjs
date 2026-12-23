@@ -39,6 +39,10 @@ try {
   await p.locator('.measurePart button:first-child').nth(1).click()
   await p.fill('#measureLabel', 'Koridor')
   await click('measureLabelSave')
+  await click('measureLabelDelete')
+  assert.deepEqual((await read()).measureLabels[0], ['Cephe', '', 'Cephe'])
+  await p.fill('#measureLabel', 'Koridor')
+  await click('measureLabelSave')
   assert.deepEqual((await read()).measureLabels[0], [
     'Cephe',
     'Koridor',

@@ -98,6 +98,25 @@ export function cargoLabels(boxes, details = false) {
   return result.sort((a, b) => b.count - a.count)
 }
 
+// Older plans have no batch ID. Match the same connected components as the scene.
+export function labelTargets(boxes, selected, key, groups) {
+  const direct = selected.filter((b) => b[key])
+  const targets = new Set(direct)
+  const tokens = new Set(direct.map((b) => b[key + 'Batch']).filter(Boolean))
+  const legacy = new Set(direct.filter((b) => !b[key + 'Batch']))
+  const byId = new Map(boxes.map((b) => [b.id, b]))
+  for (const b of boxes)
+    if (b[key] && tokens.has(b[key + 'Batch'])) targets.add(b)
+  for (const group of groups) {
+    const members = group.ids
+      .map((id) => byId.get(id))
+      .filter((b) => !b[key + 'Batch'] && b[key]?.trim() === group.text)
+    if (members.some((b) => legacy.has(b)))
+      members.forEach((b) => targets.add(b))
+  }
+  return { direct, targets: [...targets] }
+}
+
 export function createLabels(canvas) {
   const layer = document.createElement('div')
   layer.id = 'sceneLabels'

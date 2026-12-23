@@ -76,6 +76,11 @@ try {
     await p.fill('#postLabel', label)
     await click('postLabelSave')
     assert.equal((await read()).postLabels[i + 1], label)
+    await click('postLabelDelete')
+    assert.equal((await read()).postLabels[i + 1], undefined)
+    assert.equal(await p.isVisible('#postLabelDelete'), false)
+    await p.fill('#postLabel', label)
+    await click('postLabelSave')
     for (const width of [1366, 390, 320]) {
       await p.setViewportSize({ width, height: 768 })
       const metrics = await p.evaluate(() => {
