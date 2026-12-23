@@ -14,7 +14,9 @@ const pixels = [
   [586, 129],
   [583, 104],
 ]
-export const zones = [6924.55, 12245.01, 16531.66, 3326.67]
+export const zones = [9788.41, 10007.1, 10381.71, 5248.24]
+export const stageNames = zones.map((_, i) => i + 1 + '. Etap')
+export const stageDifference = 39518.6 - zones.reduce((a, b) => a + b, 0)
 export function metrics(p) {
   let area = 0,
     length = 0
@@ -30,6 +32,9 @@ export function survey(points = pixels, target = 39518.6, perimeter = 1057.48) {
     (x - 63 + 0.08 * (y - 67)) * 0.318,
     (y - 67 - 0.08 * (x - 63)) * 0.318,
   ])
+  return balance(p, target, perimeter)
+}
+function balance(p, target, perimeter) {
   // Minimum displacement projection onto measured area and perimeter.
   for (let step = 0; step < 8; step++) {
     const [a, l] = metrics(p)
@@ -60,49 +65,38 @@ export function survey(points = pixels, target = 39518.6, perimeter = 1057.48) {
   return p
 }
 
-export const perimeters = [353.89, 486.09, 554.01, 242.55]
-const references = [
+// Four stages digitised from the oblique overview. Each reference is in
+// local metres, aligned to the main yard corners before area adjustment.
+export const perimeters = [473.24, 405.6, 433.33, 310.36]
+const stageCorners = [
   [
-    [88, 106],
-    [68, 282],
-    [438, 315],
-    [457, 127],
+    [2, 3],
+    [1, 56],
+    [197, 53],
+    [197, 31],
+    [162, 2],
   ],
   [
-    [448, 128],
-    [385, 676],
-    [616, 698],
-    [654, 220],
-    [599, 169],
-    [598, 141],
+    [119, 58],
+    [115, 172],
+    [202, 177],
+    [202, 58],
   ],
   [
-    [644, 255],
-    [605, 738],
-    [1036, 858],
-    [1076, 637],
+    [209, 42],
+    [206, 178],
+    [305, 196],
+    [306, 117],
   ],
   [
-    [1114, 675],
-    [1071, 893],
-    [1214, 931],
-    [1252, 898],
-    [1271, 900],
-    [1289, 807],
-    [1236, 788],
+    [309, 119],
+    [309, 199],
+    [364, 211],
+    [384, 198],
+    [389, 171],
+    [373, 168],
   ],
 ]
-// Translate the four independent screenshots onto the overview.
-const offsets = [
-  [26, 35],
-  [16, 35],
-  [7, 74],
-  [46, 109],
-]
-export const regions = references.map((r, i) =>
-  survey(
-    r.map(([x, y]) => [x - offsets[i][0], y - offsets[i][1]]),
-    zones[i],
-    perimeters[i],
-  ),
+export const regions = stageCorners.map((p, i) =>
+  balance(p, zones[i], perimeters[i]),
 )

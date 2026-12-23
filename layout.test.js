@@ -6,7 +6,7 @@ test('Survey, independent subareas and scaling', () => {
   const [a, p] = metrics(outline)
   assert.equal(a.toFixed(2), '39518.60')
   assert.equal(p.toFixed(2), '1057.48')
-  assert.equal((a - zones.reduce((s, n) => s + n, 0)).toFixed(2), '490.71')
+  assert.equal((a - zones.reduce((s, n) => s + n, 0)).toFixed(2), '4093.14')
   assert.equal(area(1.1).toFixed(2), (a * 1.21).toFixed(2))
 })
 const t = { w: 12.192, d: 2.438, h: 2.591 },

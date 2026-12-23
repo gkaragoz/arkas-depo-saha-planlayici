@@ -1,4 +1,7 @@
 import { stacks, transform, overlap } from './group.js'
+import * as studio from './studio.js'
+import { respace } from './planning.js'
+import { roads } from './operations.js'
 import '@fontsource-variable/inter'
 import './style.css'
 import {
@@ -39,10 +42,14 @@ import {
   Play,
   SquareDashedMousePointer,
   RotateCcw,
+  Sparkles,
+  Shuffle,
+  SkipBack,
+  SkipForward,
 } from 'lucide'
 import * as v from './scene.js'
 import { slots, above, colors, demo, area, fits, yard } from './layout.js'
-import { zones } from './survey.js'
+import { zones, stageNames, stageDifference } from './survey.js'
 const icons = () =>
   createIcons({
     icons: {
@@ -82,6 +89,10 @@ const icons = () =>
       Play,
       SquareDashedMousePointer,
       RotateCcw,
+      Sparkles,
+      Shuffle,
+      SkipBack,
+      SkipForward,
     },
   })
 const $ = (q) => document.querySelector(q),
@@ -131,8 +142,20 @@ function apply(q) {
   }
   update()
 }
-function commit(list, scale = k, example = false) {
+function commit(list, scale = k, example = false, keepPaths = false) {
+  if (!keepPaths)
+    list = list.map((b) => {
+      if (!b.path && b.arrival === undefined) return b
+      const { path, vehicle, length, dock, arrival, days, departure, ...rest } =
+        b
+      return rest
+    })
   history.push(state())
+  if (selected) {
+    const byId = new Map(list.map((b) => [b.id, b]))
+    selected = byId.get(selected.id)
+    picked = picked.map((b) => byId.get(b.id)).filter(Boolean)
+  }
   if (history.length > 60) history.shift()
   future = []
   apply({ B: list, k: scale, sample: example })
@@ -219,6 +242,7 @@ function art(b) {
  ${Array.from({ length: Math.floor(w / 5) - 1 }, (_, i) => `<path d="M${8 + i * 5} ${i * 0.525 - 1}l37 -14" stroke="white" opacity=".32" stroke-width="2"/>`).join('')}</g>`
 }
 function update() {
+  roads([])
   const b = selected || box(),
     moving = mode === 'move',
     placing = !!mode
@@ -242,7 +266,7 @@ function update() {
     .map(
       (n, i) =>
         '<div><span>' +
-        ['A · Batı', 'B · Merkez', 'C · Doğu', 'D · Giriş'][i] +
+        stageNames[i] +
         '</span>' +
         fmt(n * k * k) +
         ' m²</div>',
@@ -355,17 +379,11 @@ function update() {
     fmt(1057.48 * k) +
     ' m<br>' +
     zones
-      .map(
-        (n, i) =>
-          ['A · Batı', 'B · Merkez', 'C · Doğu', 'D · Giriş'][i] +
-          ' &nbsp; ' +
-          fmt(n * k * k) +
-          ' m²',
-      )
+      .map((n, i) => stageNames[i] + ' &nbsp; ' + fmt(n * k * k) + ' m²')
       .join('<br>') +
     '<br>Bağımsız ölçümler arasındaki fark ' +
-    fmt(490.71 * k * k) +
-    ' m². Giriş ve tarama dışı şeritler yerleşime kapalıdır.'
+    fmt(stageDifference * k * k) +
+    ' m². 4. etapta yalnızca taralı kısım kullanılır. Giriş sahası boştur.'
   el('saved').innerHTML =
     '<i data-lucide="cloud-check"></i>' +
     (sample ? 'Örnek plan' : 'Yerel kayıt')
@@ -452,9 +470,35 @@ for (const [id, step] of [
 ])
   click(id, () => {
     el('gap').value = Math.min(50, Math.max(0, gap() + step)).toFixed(1)
-    update()
+    gapChanged()
   })
-el('gap').oninput = update
+function gapChanged() {
+  if (
+    !mode &&
+    B.length &&
+    (sample || group().length > 1) &&
+    el('gap').value !== '' &&
+    gap() >= 0 &&
+    gap() <= 20
+  ) {
+    const target = group().length > 1 ? group() : B
+    const result = respace(B, target, gap(), gap(), k)
+    if (result) {
+      if (selected) {
+        picked = picked.map((b) => result[B.indexOf(b)])
+        selected = result[B.indexOf(selected)]
+      }
+      commit(result, k, sample)
+      return
+    }
+    notice('Bu boşluk sığmıyor. Plan değişmedi.')
+  }
+  update()
+}
+el('gap').onchange = gapChanged
+el('gap').oninput = () => {
+  if (mode) update()
+}
 click('snap', () => {
   snap = !snap
   el('snap').classList.toggle('enabled', snap)
@@ -478,9 +522,23 @@ click('hand', () => {
 })
 click('plus', () => v.zoom(1.3))
 click('minus', () => v.zoom(1 / 1.3))
-click('top', () => v.home(k, true))
+function camera(on) {
+  v.projection(on)
+  el('projection').classList.toggle('chosen', on)
+  el('projection').querySelector('span').textContent = on
+    ? 'Perspektif'
+    : 'Ortografik'
+}
+click('projection', () => camera(!v.isPerspective()))
+click('top', () => {
+  camera(false)
+  v.home(k, true)
+})
 click('home', () => v.home(k))
-click('fit', () => v.wide(k))
+click('fit', () => {
+  camera(false)
+  v.wide(k)
+})
 click('regions', () => {
   const on = v.toggleAreas()
   el('regions').classList.toggle('on', on)
@@ -549,7 +607,24 @@ el('file').onchange = async (e) => {
       list.push(a)
     }
     reset()
-    commit(list, q.k)
+    // Discard imported paths. Access is recomputed against the actual plan.
+    const records = list.map(({ path, dock, length, ...rest }) => rest)
+    const scheduleValid = records.every(
+      (b) =>
+        Number.isFinite(b.arrival) &&
+        Number.isFinite(b.departure) &&
+        b.arrival >= 0 &&
+        b.departure > b.arrival &&
+        b.departure <= 370 &&
+        (!b.y ||
+          records.some(
+            (a) =>
+              above(a, [b]) &&
+              a.arrival <= b.arrival &&
+              a.departure >= b.departure,
+          )),
+    )
+    commit(records, q.k, false, scheduleValid)
     v.home(k)
     dialog.close()
   } catch {
@@ -577,6 +652,7 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
+    if (studio.active()) return
     if (!mode && !e.button && (multi || e.shiftKey)) {
       drag = e
       v.controls.enabled = false
@@ -592,6 +668,7 @@ function endDrag() {
 }
 v.canvas.addEventListener('pointercancel', endDrag)
 v.canvas.addEventListener('pointermove', (e) => {
+  if (studio.active()) return
   if (drag) {
     const m = el('marquee')
     m.hidden = false
@@ -614,11 +691,21 @@ v.canvas.addEventListener('pointermove', (e) => {
   v.refresh()
 })
 v.canvas.addEventListener('pointerleave', () => {
+  if (studio.active()) return
   v.preview()
   v.previewGroup()
   v.refresh()
 })
 v.canvas.addEventListener('pointerup', (e) => {
+  if (studio.active()) {
+    if (
+      down &&
+      !e.button &&
+      Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5
+    )
+      studio.pickPoint(e)
+    return
+  }
   if (drag) {
     const keep = multi
     const rect =
@@ -670,6 +757,7 @@ v.canvas.addEventListener('pointerup', (e) => {
   }
 })
 window.addEventListener('keydown', (e) => {
+  if (studio.active()) return
   if (dialog.open || e.target.tagName === 'INPUT') return
   if (e.key === 'Escape') {
     endDrag()
@@ -701,6 +789,18 @@ function trafficIcon(active) {
   icons()
 }
 trafficIcon(true)
+studio.setup({
+  read: () => ({ B, k, sample, t: box(), g: gap(), group: group() }),
+  update,
+  stop,
+  icons,
+  notice,
+  save: (list, scale, preserve) => {
+    reset()
+    commit(list, scale, false, preserve)
+  },
+})
+click('spacing', () => studio.open('space'))
 click('traffic', () => trafficIcon(v.toggleTraffic()))
 v.home(k)
 update()

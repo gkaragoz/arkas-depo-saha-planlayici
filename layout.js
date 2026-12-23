@@ -128,6 +128,7 @@ export function demo() {
       for (let j = 0; j < m; j++) {
         if (j === m - 1 && i % 2) continue
         let b = {
+          lot: 'demo-' + X + '-' + Z,
           x: X + i * 13,
           z: Z + j * 3.15,
           w: 12.192,

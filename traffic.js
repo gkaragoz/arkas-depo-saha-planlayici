@@ -1,3 +1,4 @@
+import { walkways } from './walk.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -215,10 +216,12 @@ export function traffic(scene) {
     ['truck', 'semi'],
     0.25,
   )
+  const walk = walkways(scene)
   let time = 0,
     last = 0,
     enabled = true
   return {
+    enabled: () => enabled,
     toggle() {
       enabled = !enabled
       return enabled
@@ -231,6 +234,7 @@ export function traffic(scene) {
       if (!force && now - last < 32) return false
       if (enabled) time += Math.min(0.1, (now - last) / 1000)
       last = now
+      walk(time, k)
       for (const { o, curve, rate, phase } of vehicles) {
         const pos = (phase + rate * time) % 1
         const p = curve.getPointAt(pos),

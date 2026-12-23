@@ -12,8 +12,65 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 export const canvas = renderer.domElement
 document.querySelector('main').prepend(canvas)
-const scene = new T.Scene(),
-  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3500)
+export const scene = new T.Scene()
+const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 4500)
+const perspective = new T.PerspectiveCamera(42, 1, 0.15, 5500)
+let cam = ortho
+const tangent = Math.tan((21 * Math.PI) / 180)
+function distanceForZoom() {
+  return ortho.top / (tangent * ortho.zoom)
+}
+export function projection(usePerspective) {
+  const dest = usePerspective ? perspective : ortho
+  if (dest === cam) return
+  const dir = cam.position.clone().sub(controls.target)
+  if (!usePerspective)
+    ortho.zoom = T.MathUtils.clamp(
+      ortho.top / (dir.length() * tangent),
+      0.2,
+      24,
+    )
+  dest.position
+    .copy(controls.target)
+    .addScaledVector(dir.normalize(), usePerspective ? distanceForZoom() : 775)
+  dest.quaternion.copy(cam.quaternion)
+  cam = dest
+  controls.object = cam
+  cam.updateProjectionMatrix()
+  controls.update()
+  refresh()
+}
+export function followVehicle(pos) {
+  const center = new T.Vector3(pos.x, 2, pos.z)
+  const offset = cam.position.clone().sub(controls.target)
+  if (cam === perspective) offset.setLength(58)
+  else {
+    cam.zoom = ortho.top / 23
+    cam.updateProjectionMatrix()
+  }
+  controls.target.copy(center)
+  cam.position.copy(center).add(offset)
+  controls.update()
+  refresh()
+}
+export function isPerspective() {
+  return cam === perspective
+}
+let locator
+export function locate(tag, pos) {
+  locator = { tag, pos }
+  refresh()
+}
+export function walkView(k) {
+  controls.target.set(116 * k, 1.1, 105 * k)
+  cam.position.copy(controls.target).add(new T.Vector3(8, 7, 18))
+  if (cam === ortho) {
+    cam.zoom = Math.min(24, cam.top / 8)
+    cam.updateProjectionMatrix()
+  }
+  controls.update()
+  refresh()
+}
 scene.background = new T.Color(0xe5edf7)
 export const controls = new OrbitControls(cam, canvas)
 controls.maxPolarAngle = 1.4
@@ -388,7 +445,7 @@ const normal = [end, end, rib, rib, rib, rib],
   turned = [rib, rib, rib, rib, end, end]
 let pick = [],
   markers
-export function draw(B, k, id) {
+export function draw(B, k, id, unavailable) {
   renderer.shadowMap.needsUpdate = true
   land.scale.set(k, 1, k)
   clear(cargo)
@@ -405,6 +462,7 @@ export function draw(B, k, id) {
   }
   for (const b of B) {
     const { x, z, y, w, d, h } = b
+    if (unavailable?.has(b.id)) border(b, 0xff553d, 0.15)
     for (let s of [-1, 1])
       for (let t of [-1, 1]) {
         box(
@@ -439,6 +497,13 @@ function border({ x, y, z, w, d, h }, c, l) {
 const areas = new T.Group()
 land.add(areas)
 const regionPoints = regions
+const stageLabels = []
+const centres = [
+  [95, 24],
+  [159, 114],
+  [255, 124],
+  [349, 174],
+]
 regionPoints.forEach((p, i) => {
   const s = new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)))
   const color = [0x2563ff, 0x0eb092, 0x8354ea, 0xff812c][i]
@@ -454,16 +519,32 @@ regionPoints.forEach((p, i) => {
   o.rotation.x = -Math.PI / 2
   o.position.y = 0.29
   areas.add(o)
+  const label = document.createElement('div')
+  label.className = 'stageLabel'
+  label.textContent = i + 1 + '. ETAP'
+  label.style.background = '#' + color.toString(16).padStart(6, '0')
+  label.hidden = true
+  document.querySelector('main').append(label)
+  stageLabels.push({ o, label })
   path([...p, p[0]], 0.68, color, 0.31)
 })
 flush(areas, cube, mat, false)
 areas.visible = false
+export function highlightStages(ids) {
+  stageLabels.forEach(({ o, label }, i) => {
+    const enabled = !ids || ids.includes(i)
+    o.material.opacity = enabled ? 0.31 : 0.045
+    label.style.opacity = enabled ? 1 : 0.45
+  })
+  refresh()
+}
 export function toggleAreas() {
   areas.visible = !areas.visible
   refresh()
   return areas.visible
 }
 export function wide(k) {
+  projection(false)
   home(k, true)
   controls.target.set(40 * k, 0, -20 * k)
   cam.position.copy(controls.target).add(new T.Vector3(0, 700, 0.001))
@@ -530,13 +611,19 @@ export function resize() {
     287,
     (454 * h) / (innerWidth <= 760 ? w * 0.92 : Math.max(w - 345, w * 0.68)),
   )
-  cam.top = span / 2
-  cam.bottom = -span / 2
-  cam.right = (span * w) / h / 2
-  cam.left = -cam.right
-  cam.updateProjectionMatrix()
+  ortho.top = span / 2
+  ortho.bottom = -span / 2
+  ortho.right = (span * w) / h / 2
+  ortho.left = -ortho.right
+  ortho.updateProjectionMatrix()
+  perspective.aspect = w / h
+  perspective.updateProjectionMatrix()
+  controls.minDistance = span / (48 * tangent)
+  controls.maxDistance = span / (0.4 * tangent)
 }
 export function home(k = 1, top = false, b) {
+  const restore = cam === perspective
+  projection(false)
   resize()
   refresh()
   const shift =
@@ -552,9 +639,16 @@ export function home(k = 1, top = false, b) {
   cam.zoom = b ? 4 : 1 / k
   cam.updateProjectionMatrix()
   controls.update()
+  if (restore) projection(true)
 }
 export function zoom(v) {
   refresh()
+  if (cam === perspective) {
+    const offset = cam.position.clone().sub(controls.target)
+    cam.position.copy(controls.target).add(offset.multiplyScalar(1 / v))
+    controls.update()
+    return
+  }
   cam.zoom = T.MathUtils.clamp(cam.zoom * v, 0.2, 24)
   cam.updateProjectionMatrix()
 }
@@ -564,6 +658,11 @@ export function pan(active) {
 const compass = document.querySelector('#north'),
   scale = document.querySelector('#scale')
 const fleet = traffic(scene)
+export function setTraffic(active) {
+  const previous = fleet.enabled()
+  if (previous !== active) fleet.toggle()
+  return previous
+}
 export function toggleTraffic() {
   return fleet.toggle()
 }
@@ -582,12 +681,36 @@ function frame(now = 0) {
   dirty = false
   compass.style.transform =
     'rotate(' + (-controls.getAzimuthalAngle() - 0.07) + 'rad)'
-  const unit = (canvas.clientWidth * cam.zoom) / (2 * cam.right)
+  const unit =
+    cam === perspective
+      ? canvas.clientHeight / (2 * tangent * controls.getDistance())
+      : (canvas.clientWidth * cam.zoom) / (2 * cam.right)
   const m =
     [1, 2, 5, 10, 20, 50, 100, 200, 500].find((v) => unit * v >= 44) || 500
   scale.style.width = m * unit + 'px'
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
+  stageLabels.forEach(({ label }, i) => {
+    label.hidden = !areas.visible
+    if (label.hidden) return
+    const [x, z] = centres[i]
+    const p = new T.Vector3(x * land.scale.x, 3, z * land.scale.x).project(cam)
+    label.hidden = Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.95 || p.z > 1
+    label.style.left = (p.x + 1) * 50 + '%'
+    label.style.top = (1 - p.y) * 50 + '%'
+  })
+  if (locator && !locator.tag.hidden) {
+    const { tag, pos } = locator
+    const p = pos.clone()
+    p.y += 6
+    p.project(cam)
+    tag.style.left = (p.x + 1) * 50 + '%'
+    tag.style.top = (1 - p.y) * 50 + '%'
+    tag.style.visibility =
+      Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.96 && p.z < 1
+        ? 'visible'
+        : 'hidden'
+  }
 }
 frame()
 export function floorPoint(e) {

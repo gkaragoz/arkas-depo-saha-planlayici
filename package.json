@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test layout.test.js",
+    "test": "node --test layout.test.js planning.test.js",
     "dev": "vite",
     "build": "vite build --base=./ --outDir docs",
-    "test:browser": "node browser.test.mjs"
+    "test:browser": "node browser.test.mjs && node studio.test.mjs"
   },
   "keywords": [],
   "author": "",

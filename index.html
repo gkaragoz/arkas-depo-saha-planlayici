@@ -23,6 +23,18 @@
         ></i>
       </button>
       <div class="spacer"></div>
+      <div id="tools">
+        <button id="bulk" title="Toplu yerleştir">
+          <i data-lucide="grid-2x2"></i><span>Toplu diz</span>
+        </button>
+        <button id="smart" title="Akıllı dizim">
+          <i data-lucide="sparkles"></i><span>Akıllı diz</span>
+        </button>
+        <button id="story" title="Zaman çizelgesi">
+          <i data-lucide="play"></i><span>Simülasyon</span>
+        </button>
+      </div>
+      <div class="spacer"></div>
       <span id="saved"><i data-lucide="cloud-check"></i>Yerel kayıt</span>
       <div class="divider"></div>
       <button id="undo" title="Geri al (Ctrl+Z)">
@@ -36,6 +48,12 @@
       </button>
     </header>
     <main>
+      <button id="projection" class="card" title="Kamera türünü değiştir">
+        <i data-lucide="box"></i><span>Ortografik</span>
+      </button>
+      <section class="card" id="studio" hidden></section>
+      <section class="card" id="timeline" hidden></section>
+      <div id="vehicleTag" hidden></div>
       <section id="stats">
         <div>
           <em><i data-lucide="container"></i></em>
@@ -61,7 +79,7 @@
           <i data-lucide="grid-2x2"></i>
         </button>
         <hr />
-        <button id="regions" title="Ölçülen bölgeler">
+        <button id="regions" title="Dört etap ve alanları">
           <i data-lucide="layers"></i>
         </button>
         <button id="top" title="Üstten görünüm">
@@ -159,6 +177,7 @@
             ></button>
           </div>
           <button class="primary full" id="place"></button>
+          <button class="full" id="spacing">Mevcut aralıkları düzenle</button>
         </div>
       </aside>
       <div id="hint" class="card"></div>
