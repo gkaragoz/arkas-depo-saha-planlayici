@@ -61,6 +61,23 @@
   padding: 11px 8px;
   border-radius: 10px;
 }
+#measurePanel #measureLabel {
+  width: 0;
+  height: 34px;
+}
+#measurePanel #measureLabelForm {
+  margin: 0;
+}
+#measurePanel #measureLabelSave {
+  background: #eff4ff;
+  color: #2156d7;
+}
+#measurePanel .measureRow button:first-child,
+#measurePanel .measurePart button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #measureList {
   overflow: auto;
   overscroll-behavior: contain;

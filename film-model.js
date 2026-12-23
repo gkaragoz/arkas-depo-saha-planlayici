@@ -1,4 +1,4 @@
-import { anchor, validAreas } from './area-model.js'
+import { annotations } from './film-measures.js'
 import { groupsFor } from './film-groups.js'
 import { planModel, corners } from './pdf-model.js'
 import { perimeterGap } from './simple-sheet.js'
@@ -84,9 +84,6 @@ export function filmPlan(data, framesPerStack = 4) {
       item.tier = heights.size
     }
   }
-  const rulers = (data.measures || []).flatMap((p) =>
-    p.slice(1).map((b, i) => [p[i], b].map((a) => a.map((n) => n * k))),
-  )
   const site = m.boundaries[0].p
   const zones = m.boundaries.slice(2).map(({ p, name }, i) => ({
     p,
@@ -186,17 +183,9 @@ export function filmPlan(data, framesPerStack = 4) {
   chapter('Tamamlanan saha', site, 84)
   return {
     guided,
-    areaLabels: validAreas(data.areas)
-      ? data.areas
-          .filter((a) => a.label?.trim())
-          .map((a) => ({
-            label: a.label,
-            point: anchor(a.rings).map((n) => n * k),
-          }))
-      : [],
+    marks: annotations(data, k, posts),
     m,
     site,
-    rulers,
     zones,
     boxes,
     chapters,

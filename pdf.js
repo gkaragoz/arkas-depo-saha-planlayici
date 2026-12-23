@@ -257,7 +257,14 @@ export async function downloadPlan(snapshot) {
         distance = Math.hypot(u - x, v - z) * m.k
       total += distance
       return {
-        id: 'Ö' + (i + 1) + '.' + (j + 1),
+        id:
+          'Ö' +
+          (i + 1) +
+          '.' +
+          (j + 1) +
+          (snapshot.measureLabels?.[i]?.[j]
+            ? ' · ' + snapshot.measureLabels[i][j]
+            : ''),
         a: [x * m.k, z * m.k],
         b: [u * m.k, v * m.k],
         distance,

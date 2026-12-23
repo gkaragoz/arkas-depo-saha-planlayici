@@ -8,6 +8,14 @@ const fmt = (m) =>
     maximumFractionDigits: 3,
   }) + ' m'
 const length = (p) => p.reduce((s, b, i) => (i ? s + dist(b, p[i - 1]) : 0), 0)
+export function normalizeLabels(measures, labels) {
+  return measures.map((p, i) =>
+    p.slice(1).map((_, j) => {
+      const label = labels?.[i]?.[j]
+      return typeof label === 'string' ? label.trim().slice(0, 70) : ''
+    }),
+  )
+}
 export function validMeasures(lines) {
   return (
     Array.isArray(lines) &&
@@ -81,6 +89,17 @@ export function createRuler(v, read, save, stop) {
     b.onclick = fn
     return b
   }
+  const tags = () => normalizeLabels(read().measures, read().measureLabels)
+  el('measureLabelForm').onsubmit = (e) => {
+    e.preventDefault()
+    if (selected < 0) return
+    const labels = tags(),
+      s = el('measureLabel').value.trim()
+    if (segment < 0) labels[selected].fill(s)
+    else labels[selected][segment] = s
+    save(read().measures, labels)
+    el('measureLabel').blur()
+  }
   function remove(i, j = -1) {
     const lines = read().measures.slice(),
       p = lines[i]
@@ -89,9 +108,17 @@ export function createRuler(v, read, save, stop) {
       j === -1
         ? []
         : [p.slice(0, j + 1), p.slice(j + 1)].filter((a) => a.length > 1)
+    const labels = tags()
+    const split =
+      j < 0
+        ? []
+        : [labels[i].slice(0, j), labels[i].slice(j + 1)].filter(
+            (a) => a.length,
+          )
+    labels.splice(i, 1, ...split)
     lines.splice(i, 1, ...keep)
     reset()
-    save(lines)
+    save(lines, labels)
   }
   function choose(i, j = -1, go = false) {
     reset()
@@ -123,13 +150,31 @@ export function createRuler(v, read, save, stop) {
     if (!v.objectsShown()) paths = [outline, bounds, ...stages]
     if (selected >= measures.length) reset()
     status()
+    const captions = tags(),
+      rowTags = captions[selected] || []
+    el('measureLabelForm').hidden = selected < 0
+    el('measureLabel').placeholder =
+      segment >= 0
+        ? 'Parça etiketi'
+        : rowTags.length > 1
+          ? 'Tüm parçalara etiket'
+          : 'Ölçü etiketi'
+    el('measureLabel').value =
+      segment >= 0
+        ? rowTags[segment] || ''
+        : new Set(rowTags).size === 1
+          ? rowTags[0]
+          : ''
     list.replaceChildren()
     measures.forEach((p, i) => {
       const row = document.createElement('div')
       row.className = 'measureRow' + (selected === i ? ' current' : '')
       row.append(
         action(
-          'Ö' + (i + 1) + '   ·   ' + fmt(length(p) * k),
+          ((new Set(captions[i]).size === 1 && captions[i][0]) ||
+            'Ö' + (i + 1)) +
+            '   ·   ' +
+            fmt(length(p) * k),
           'Ölçü ' + (i + 1),
           () => choose(i),
         ),
@@ -143,7 +188,9 @@ export function createRuler(v, read, save, stop) {
           r.className = 'measurePart' + (segment === j ? ' current' : '')
           r.append(
             action(
-              j + 1 + '. parça   ·   ' + fmt(dist(p[j], b) * k),
+              (captions[i][j] || j + 1 + '. parça') +
+                ' · ' +
+                fmt(dist(p[j], b) * k),
               'Parça ' + (j + 1),
               () => choose(i, j),
             ),
@@ -236,8 +283,14 @@ export function createRuler(v, read, save, stop) {
       lines.push([start, b])
       start = null
     } else lines[selected] = [...current(), b]
+    const labels = tags()
+    if (!labels[selected]) labels[selected] = ['']
+    else
+      labels[selected].push(
+        new Set(labels[selected]).size === 1 ? labels[selected][0] : '',
+      )
     if (dist(lines[selected][0], b) < 1e-7) drawing = false
-    save(lines)
+    save(lines, labels)
     list
       .querySelector('.measureRow.current')
       ?.scrollIntoView({ block: 'nearest' })
@@ -252,15 +305,20 @@ export function createRuler(v, read, save, stop) {
     if (!current().length) return
     const lines = read().measures.slice(),
       p = current()
+    const labels = tags()
     if (p.length === 2) {
+      labels.splice(selected, 1)
       lines.splice(selected, 1)
       start = p[0]
       selected = -1
-    } else lines[selected] = p.slice(0, -1)
+    } else {
+      lines[selected] = p.slice(0, -1)
+      labels[selected].pop()
+    }
     segment = -1
     drawing = true
     preview = null
-    save(lines)
+    save(lines, labels)
   }
   function finish() {
     start = preview = null
@@ -327,7 +385,8 @@ export function createRuler(v, read, save, stop) {
         '" stroke-width="2.3" ' +
         (draft ? 'stroke-dasharray="5 4"' : '') +
         '/>'
-      const s = fmt(dist(a, b) * k),
+      const caption = !draft && read().measureLabels?.[i]?.[j]
+      const s = (caption ? caption + ' ' : '') + fmt(dist(a, b) * k),
         width = s.length * 7 + 14,
         cx = (x + u) / 2,
         cy = (y + w) / 2
@@ -372,7 +431,10 @@ export function createRuler(v, read, save, stop) {
         '" height="20" rx="6" fill="' +
         color +
         '" stroke="white"/><text text-anchor="middle" y="4" fill="white">' +
-        s +
+        s
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;') +
         '</text></g>'
     }
     measures.forEach((p, i) => {

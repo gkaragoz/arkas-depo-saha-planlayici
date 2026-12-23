@@ -1,3 +1,4 @@
+import { drawMeasures } from './film-measures.js'
 import { addFence } from './fence.js'
 import { drawBuilding } from './building.js'
 import * as T from 'three'
@@ -121,7 +122,7 @@ export async function filmView(f, canvas) {
     return [640 + 640 * p.x, 360 - 360 * p.y]
   }
   const placed = []
-  function badge(text, x, y, accent = false) {
+  function badge(text, x, y, accent = false, color = null) {
     if (!text || !Number.isFinite(x + y)) return
     const size = accent ? 21 : 16
     ctx.font = '650 ' + size + 'px "Inter Variable",Arial,sans-serif'
@@ -130,16 +131,36 @@ export async function filmView(f, canvas) {
     if (x < 0 || x > 1280 || y < 0 || y > 720) return
     x = Math.max(w / 2 + 12, Math.min(1268 - w / 2, x))
     y = Math.max(h / 2 + 12, Math.min(708 - h / 2, y))
-    if (
+    const overlaps = (cy) =>
       placed.some(
         ([u, v, a, b]) =>
           Math.abs(x - u) < (w + a) / 2 + 6 &&
-          Math.abs(y - v) < (h + b) / 2 + 5,
+          Math.abs(cy - v) < (h + b) / 2 + 5,
       )
-    )
-      return
+    if (overlaps(y)) {
+      if (!color) return
+      const original = y
+      for (let i = 1; i <= 16; i++) {
+        const offset = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (h + 6)
+        if (
+          y + offset < h / 2 ||
+          y + offset > 710 - h / 2 ||
+          overlaps(y + offset)
+        )
+          continue
+        y += offset
+        break
+      }
+      if (y === original) return
+      ctx.beginPath()
+      ctx.moveTo(x, original)
+      ctx.lineTo(x, y)
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
     placed.push([x, y, w, h])
-    ctx.fillStyle = accent ? '#1655dcef' : '#102944eb'
+    ctx.fillStyle = color || (accent ? '#1655dcef' : '#102944eb')
     ctx.beginPath()
     ctx.roundRect(x - w / 2, y - h / 2, w, h, 9)
     ctx.fill()
@@ -207,6 +228,7 @@ export async function filmView(f, canvas) {
     render.render(scene, cam)
     ctx.drawImage(render.domElement, 0, 0)
     placed.length = 0
+    drawMeasures(ctx, cam, f.marks, badge)
 
     if (active) {
       const names = labels(active)
@@ -234,7 +256,6 @@ export async function filmView(f, canvas) {
     }
     for (const a of f.m.equipment)
       if (a.label) badge(a.label, ...pos(a.x, a.z, a.h + 0.5))
-    for (const a of f.areaLabels) badge(a.label, ...pos(...a.point))
     ctx.font = '500 12px "Inter Variable",Arial,sans-serif'
     ctx.textAlign = 'left'
     ctx.fillStyle = '#102944ce'

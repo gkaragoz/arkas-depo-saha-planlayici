@@ -1,6 +1,6 @@
 import { createAreaTool } from './area-tool.js'
 import { validAreas, closest, dist } from './area-model.js'
-import { createRuler, validMeasures } from './ruler.js'
+import { createRuler, validMeasures, normalizeLabels } from './ruler.js'
 import { stacks, transform, overlap, removeContainers } from './group.js'
 import { copyLane, snapshot } from './copy.js'
 import { placement, exposed, preserveStays } from './placement.js'
@@ -152,7 +152,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 11
+const revision = 12
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -190,6 +190,7 @@ let {
   bounds = striped,
   stages = regions,
   measures = [],
+  measureLabels = [],
   areas = [],
   postLabels = {},
 } = JSON.parse(lastSaved || 'null') || {
@@ -230,6 +231,7 @@ const state = () => ({
   bounds,
   stages,
   measures,
+  measureLabels,
   areas,
   postLabels,
 })
@@ -239,7 +241,18 @@ function notice(s) {
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample, posts, bounds, stages, measures, areas, postLabels } = q)
+  ;({
+    B,
+    k,
+    sample,
+    posts,
+    bounds,
+    stages,
+    measures,
+    measureLabels,
+    areas,
+    postLabels,
+  } = q)
   try {
     if (
       localStorage.getItem(store) !== lastSaved ||
@@ -278,6 +291,7 @@ function commit(
   nextMeasures = measures,
   nextAreas = areas,
   nextLabels = postLabels,
+  nextMeasureLabels = measureLabels,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -296,6 +310,7 @@ function commit(
     bounds: nextBounds,
     stages: nextStages,
     measures: nextMeasures,
+    measureLabels: nextMeasureLabels,
     areas: nextAreas,
     postLabels: Object.fromEntries(
       nextPosts
@@ -519,7 +534,20 @@ function groupDestination(e, show) {
 const ruler = createRuler(
   v,
   state,
-  (next) => commit(B, k, sample, true, posts, bounds, stages, next),
+  (next, labels) =>
+    commit(
+      B,
+      k,
+      sample,
+      true,
+      posts,
+      bounds,
+      stages,
+      next,
+      areas,
+      postLabels,
+      labels,
+    ),
   stop,
 )
 const areaTool = createAreaTool(
@@ -1855,6 +1883,7 @@ el('file').onchange = async (e) => {
       q.measures ?? [],
       q.areas ?? [],
       q.postLabels ?? {},
+      normalizeLabels(q.measures ?? [], q.measureLabels),
     )
     v.home(k)
     dialog.close()

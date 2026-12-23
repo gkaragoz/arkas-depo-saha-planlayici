@@ -34,6 +34,16 @@ try {
   const first = (await read()).measures
   assert.equal(first[0].length, 4)
   await key('Enter')
+  await p.fill('#measureLabel', 'Cephe')
+  await click('measureLabelSave')
+  await p.locator('.measurePart button:first-child').nth(1).click()
+  await p.fill('#measureLabel', 'Koridor')
+  await click('measureLabelSave')
+  assert.deepEqual((await read()).measureLabels[0], [
+    'Cephe',
+    'Koridor',
+    'Cephe',
+  ])
   await click('measureNew')
   await mark(520, 490)
   await mark(420, 420)
@@ -55,6 +65,7 @@ try {
   await p.waitForSelector('.measurePart.current')
   await key('Delete')
   assert.equal((await read()).measures.length, 3)
+  assert.deepEqual((await read()).measureLabels, [['Cephe'], ['Cephe'], ['']])
   await key('Control+z')
   assert.deepEqual((await read()).measures, plan.measures)
   await p.locator('.measureRow').last().locator('button:last-child').click()

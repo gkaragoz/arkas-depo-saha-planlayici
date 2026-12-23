@@ -71,6 +71,39 @@ try {
           [39, 17, 2, 101, 'fence', 8, 0.1, 0],
           [47, 21, 3, 102, 'office', 6, 3],
         ],
+        measures: [
+          [
+            [8, 19],
+            [22, 19],
+            [22, 26],
+          ],
+        ],
+        measureLabels: [['Geçiş', '']],
+        areas: [
+          {
+            id: 1,
+            label: 'Park',
+            rings: [
+              [
+                [24, 5],
+                [34, 5],
+                [34, 15],
+                [24, 15],
+              ],
+            ],
+          },
+          {
+            id: 2,
+            rings: [
+              [
+                [70, 22],
+                [74, 22],
+                [74, 27],
+                [70, 27],
+              ],
+            ],
+          },
+        ],
         postLabels: { 101: 'Batı çiti' },
       }),
     ),
@@ -152,12 +185,18 @@ try {
   assert.ok(Math.abs(playback[2] - duration) < 0.05)
   assert.equal(playback[3], '')
   const captions = await p.evaluate(() => Array.from(window.captions))
+  const values = ['Geçiş 14,00 m', '7,00 m', 'Park 100,00 m²', '20,00 m²']
+  for (const value of values)
+    assert.ok(captions.includes(value), JSON.stringify(captions))
   assert.ok(captions.includes('Örnek') && captions.includes('Batı çiti'))
   assert.ok(
     captions.every((c) =>
-      ['Örnek', 'Batı çiti', 'Google Maps · Yaklaşık saha referansı'].includes(
-        c,
-      ),
+      [
+        ...values,
+        'Örnek',
+        'Batı çiti',
+        'Google Maps · Yaklaşık saha referansı',
+      ].includes(c),
     ),
     JSON.stringify(captions),
   )
