@@ -1,3 +1,4 @@
+import { measurements } from './measure-sheet.js'
 import { jsPDF } from 'jspdf'
 import regular from '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf?url'
 import bold from '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf?url'
@@ -509,6 +510,7 @@ export async function downloadPlan(snapshot) {
     'Etaplar bağımsız ölçülmüştür.',
     'Alan toplamları brüt sahadan farklı olabilir.',
   ])
+  measurements(m, { doc, header, footer, text, line, poly, rect, pale })
   for (const tile of m.tiles) {
     header(tile.ref, 'Yerleşim detayı', 500)
     legend()
@@ -568,6 +570,26 @@ export async function downloadPlan(snapshot) {
       ])
     }
   }
+  table(
+    'E',
+    'Konteyner ve istif etiketleri',
+    'İstif etiketi aynı taban üzerindeki tüm katları kapsar.',
+    ['Kod', 'Taban', 'Pafta', 'Kat', 'Konteyner etiketi', 'İstif etiketi'],
+    [24, 24, 20, 14, 155, 155],
+    m.stacks.flatMap((b) =>
+      b.items
+        .filter((a) => a.label || b.stackLabel)
+        .map((a) => [
+          a.key,
+          b.key,
+          a.ref,
+          a.tier,
+          a.label || '-',
+          b.stackLabel || '-',
+        ]),
+    ),
+    ['Konumlar için K cetveline bakın.'],
+  )
   const objects = m.equipment.sort(
     (a, b) => a.type.localeCompare(b.type) || a.id - b.id,
   )

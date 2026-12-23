@@ -224,7 +224,7 @@ function shed(x, z, w, d, h, blue = false, a = 0) {
 box(140, -1, 50, 4500, 1, 4500, 0xd3dceb)
 flush(land)
 slab(outline, 0xc0cde0, 0.1)
-path([...outline, outline[0]], 0.84, 0x4a74df, 0.15)
+path([...outline, outline[0]], 0.84, 0x4a74df, 0.22)
 const surface = new T.Group()
 land.add(surface)
 let oldBounds, oldPaint, oldObjects, oldTargets
@@ -245,6 +245,10 @@ floor.rotation.x = -Math.PI / 2
 floor.position.y = 0.16
 floor.receiveShadow = true
 land.add(floor)
+import { imagery } from './imagery.js'
+export function setupImagery() {
+  imagery(land, paint, refresh)
+}
 export function pavement(points, t, g, k, anchor, posts, targets, mask) {
   const changed = oldBounds !== points
   if (changed) {

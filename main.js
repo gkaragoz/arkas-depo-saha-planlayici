@@ -20,6 +20,8 @@ import {
   Redo2,
   Download,
   FileDown,
+  Tag,
+  Satellite,
   Weight,
   Container,
   Scan,
@@ -88,6 +90,8 @@ const icons = () =>
       Redo2,
       Download,
       FileDown,
+      Tag,
+      Satellite,
       Weight,
       Container,
       Scan,
@@ -132,7 +136,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 5
+const revision = 6
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -278,6 +282,70 @@ let picked = [],
 function group() {
   return picked.length ? picked : selected ? [selected] : []
 }
+function baseOf(b) {
+  return !b.y ? b : B.find((a) => !a.y && a.x === b.x && a.z === b.z)
+}
+function labelText(b) {
+  return [baseOf(b)?.stackLabel, b.label].filter(Boolean).join(' · ')
+}
+function editLabels() {
+  const boxes = group()
+  const bases = [...new Set(boxes.map(baseOf).filter(Boolean))]
+  const fields = [
+    ['containerLabel', 'label', boxes],
+    ['stackLabel', 'stackLabel', bases],
+  ]
+  el('labelScope').textContent =
+    boxes.length === 1
+      ? 'Konteyner #' + boxes[0].id + ' · İstif tabanı #' + bases[0].id
+      : boxes.length + ' konteyner · ' + bases.length + ' istif'
+  const options = new Set(
+    B.flatMap((a) => [a.label, a.stackLabel]).filter(Boolean),
+  )
+  el('labelOptions').replaceChildren(
+    ...[...options].map((s) => new Option(s, s)),
+  )
+  const dirty = new Set()
+  for (const [id, key, items] of fields) {
+    const input = el(id)
+    const values = new Set(items.map((a) => a[key] || ''))
+    input.value = values.size === 1 ? [...values][0] : ''
+    input.placeholder =
+      values.size > 1
+        ? 'Karışık · değiştirilmez'
+        : key === 'label'
+          ? 'Örn. İhracat 24A'
+          : 'Örn. Alt istif'
+    input.oninput = () => dirty.add(key)
+  }
+  el('labelForm').onsubmit = (e) => {
+    e.preventDefault()
+    const changes = new Map()
+    for (const [id, key, items] of fields) {
+      if (!dirty.has(key)) continue
+      const value = el(id).value.trim()
+      for (const a of items) {
+        const next = changes.get(a) || { ...a }
+        if (value) next[key] = value
+        else delete next[key]
+        changes.set(a, next)
+      }
+    }
+    el('labelDialog').close()
+    if (changes.size) {
+      commit(
+        B.map((a) => changes.get(a) ?? a),
+        k,
+        false,
+        true,
+      )
+      notice('Etiketler kaydedildi · Ctrl+Z ile geri al')
+    }
+  }
+  el('labelDialog').showModal()
+  el('containerLabel').focus()
+}
+click('cancelLabels', () => el('labelDialog').close())
 function selectMany(list) {
   reset()
   picked = [...new Set(list)]
@@ -751,9 +819,16 @@ function update() {
   el('selected').innerHTML = selected
     ? `<p class="boxInfo">${fmt(b.w, 3)} × ${fmt(b.d, 3)} × ${fmt(b.h, 3)} m <b>${1 + B.filter((a) => a.x === b.x && a.z === b.z && a.y < b.y).length}. kat</b></p>
  <div class="actions" id="boxActions"><button id="stack"><i data-lucide="layers"></i>Üste ekle</button><button id="copy"><i data-lucide="copy"></i>Kopyala</button><button id="focus"><i data-lucide="focus"></i>Odakla</button><button id="delete"><i data-lucide="trash-2"></i>Sil</button></div>
+ <button id="labels"><i data-lucide="tag"></i><span></span></button>
  <button id="back"><i data-lucide="x"></i>Seçimi kaldır</button>`
     : ''
   if (selected) {
+    el('labels').hidden = placing
+    el('labels').querySelector('span').textContent = many
+      ? 'Seçimi etiketle'
+      : labelText(selected) || 'Etiket ekle'
+    el('labels').title = 'Konteyner ve istif etiketlerini düzenle'
+    click('labels', editLabels)
     if (!many && !placing) {
       const column = stacks(B, [b]).sort((a, b) => a.y - b.y)
       if (column.length > 1) {
@@ -764,7 +839,7 @@ function update() {
         column.forEach((a, i) =>
           select.add(
             new Option(
-              i + 1 + '. kat · #' + a.id,
+              i + 1 + '. kat · #' + a.id + (a.label ? ' · ' + a.label : ''),
               String(a.id),
               false,
               a === b,
@@ -844,6 +919,8 @@ function update() {
       if (blocked()) return
       reset()
       const q = { ...b, id: nextId(), y: b.y + b.h }
+      delete q.label
+      delete q.stackLabel
       selected = q
       commit([...B, q])
     })
@@ -1357,6 +1434,7 @@ function camera(on) {
     : 'Ortografik'
 }
 click('projection', () => camera(!v.isPerspective()))
+v.setupImagery()
 click('top', () => {
   camera(false)
   v.home(k, true)
@@ -1472,6 +1550,9 @@ el('file').onchange = async (e) => {
     for (const a of q.B.sort((a, b) => a.y - b.y)) {
       if (
         !valid(a) ||
+        [a.label, a.stackLabel].some(
+          (s) => s !== undefined && (typeof s !== 'string' || s.length > 70),
+        ) ||
         ![a.x, a.z, a.y].every(Number.isFinite) ||
         !Number.isSafeInteger(a.id) ||
         !/^#[0-9a-f]{6}$/i.test(a.color) ||
@@ -1577,6 +1658,7 @@ function finish(e) {
   }
   const old = selected
   const b = { ...q, id: old?.id ?? nextId() }
+  if (b.y) delete b.stackLabel
   if (old && b.y) {
     const support = obstacles.find((a) => above(a, [b]))
     if (
@@ -1835,7 +1917,10 @@ v.canvas.addEventListener('pointermove', (e) => {
     if (b)
       tip(
         e,
-        '#' + b.id + ' · ' + (above(b, B) ? 'Altta · Seç' : 'Sürükle veya seç'),
+        '#' +
+          b.id +
+          ' · ' +
+          (labelText(b) || (above(b, B) ? 'Altta · Seç' : 'Sürükle veya seç')),
         'inspect',
       )
     else el('cursorNote').hidden = true
@@ -1948,6 +2033,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (
     dialog.open ||
+    el('labelDialog').open ||
     clearDialog.open ||
     e.target.matches('input,textarea,[contenteditable=true]')
   )

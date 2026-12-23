@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-CPBTSU3J.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Ci0ZbCP-.css">
+    <script type="module" crossorigin src="./assets/index-DtzWqoZQ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DdVsLpvD.css">
   </head>
   <body>
     <header>
@@ -80,6 +80,32 @@
       </button>
     </header>
     <main>
+      <div id="imagery" class="card">
+        <button
+          id="satellite"
+          aria-pressed="false"
+          title="Uydu zeminini göster veya gizle"
+        >
+          <i data-lucide="satellite"></i>Uydu
+        </button>
+        <div id="satOptions" hidden>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="85"
+            id="satOpacity"
+            aria-label="Uydu görünürlüğü"
+          />
+          <output id="satState" aria-live="polite"></output>
+          <a
+            href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9"
+            target="_blank"
+            rel="noopener"
+            >© Esri, Vantor, Earthstar Geographics, GIS User Community</a
+          >
+        </div>
+      </div>
       <button id="projection" class="card" title="Kamera türünü değiştir">
         <i data-lucide="box"></i><span>Ortografik</span>
       </button>
@@ -405,6 +431,35 @@
       <form method="dialog" class="clearButtons">
         <button value="cancel" autofocus>Vazgeç</button>
         <button id="confirmRemove" value="delete">Tümünü sil</button>
+      </form>
+    </dialog>
+    <dialog id="labelDialog" aria-labelledby="labelHeading">
+      <form id="labelForm">
+        <h2 id="labelHeading">Etiketler</h2>
+        <p id="labelScope"></p>
+        <label
+          >Konteyner etiketi<input
+            id="containerLabel"
+            list="labelOptions"
+            maxlength="70"
+            placeholder="Örn. İhracat 24A"
+        /></label>
+        <label
+          >İstif etiketi<input
+            id="stackLabel"
+            list="labelOptions"
+            maxlength="70"
+            placeholder="Örn. Alt istif"
+        /></label>
+        <datalist id="labelOptions"></datalist>
+        <p>
+          Aynı istif etiketini taşıyan tabanlar PDF’de birlikte gösterilir.
+          Etiketi kaldırmak için alanı boşaltıp kaydedin.
+        </p>
+        <div class="actions">
+          <button type="button" id="cancelLabels">İptal</button
+          ><button id="saveLabels" class="primary">Kaydet</button>
+        </div>
       </form>
     </dialog>
   </body>

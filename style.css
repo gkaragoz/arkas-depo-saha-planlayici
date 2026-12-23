@@ -707,6 +707,48 @@ dialog input[type='number'] {
   width: 100%;
   margin-top: 8px;
 }
+#labels {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  background: #edf3ff;
+  color: #1c53cb;
+  font-size: 12px;
+  justify-content: center;
+}
+#labels span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#labels svg {
+  flex: none;
+  width: 15px;
+}
+#labelDialog {
+  width: min(420px, 94vw);
+}
+#labelDialog label {
+  display: block;
+  margin-top: 14px;
+}
+#labelDialog input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid #c7d5eb;
+  border-radius: 8px;
+  font: inherit;
+}
+#labelDialog h2 {
+  font-size: 18px;
+}
+#labelDialog p {
+  line-height: 1.5;
+  font-size: 13px;
+}
 @media (max-height: 810px) {
   aside {
     padding: 14px 17px;
@@ -1539,5 +1581,54 @@ header button,
   }
   #tools {
     margin-right: 0;
+  }
+}
+#imagery {
+  top: 105px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 6px;
+}
+#satellite {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#satellite[aria-pressed='true'] {
+  color: white;
+  background: #245cee;
+}
+#satOptions:not([hidden]) {
+  display: grid;
+  grid-template-columns: 100px auto;
+  align-items: center;
+  font-size: 11px;
+  column-gap: 8px;
+  padding-right: 6px;
+}
+#satOpacity {
+  width: 100%;
+  padding: 0;
+  height: 16px;
+  accent-color: #245cee;
+}
+#satOptions a {
+  grid-column: span 2;
+  color: #415875;
+  font-size: 9px;
+}
+@media (max-width: 800px) {
+  #imagery {
+    top: 76px;
+    left: 9px;
+  }
+  #satOptions {
+    max-width: 205px;
   }
 }

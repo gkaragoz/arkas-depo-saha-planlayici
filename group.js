@@ -6,6 +6,11 @@ export function removeContainers(boxes, selection) {
   const ids = new Set(selection.map((b) => b.id))
   const column = (b) => b.x + ':' + b.z
   const affected = new Set(selection.map(column))
+  const names = new Map(
+    selection
+      .filter((b) => !b.y && b.stackLabel)
+      .map((b) => [column(b), b.stackLabel]),
+  )
   const kept = boxes.filter((b) => !ids.has(b.id))
   const heights = new Map(),
     moved = new Map()
@@ -16,6 +21,8 @@ export function removeContainers(boxes, selection) {
       y = heights.get(key) ?? 0
     heights.set(key, y + b.h)
     if (Math.abs(b.y - y) > 1e-7) moved.set(b.id, { ...b, y })
+    if (y === 0 && names.has(key))
+      moved.set(b.id, { ...b, y, stackLabel: names.get(key) })
   }
   return { list: kept.map((b) => moved.get(b.id) ?? b), lowered: moved.size }
 }

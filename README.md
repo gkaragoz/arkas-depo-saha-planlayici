@@ -1,5 +1,9 @@
 # SahaPlan · Kartepe Depo
 
+**Uydu** düğmesi [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) görüntüsünü internet üzerinden yükler. Kaydırıcıyla görünürlüğü değiştirin. Görüntü saha köşelerine yaklaşık hizalıdır. Çekim tarihi ve konum sapmaları nedeniyle ölçüm için kullanmayın. Katman yalnızca ekrandadır, kaydı ve PDF koordinatlarını etkilemez.
+
+Bir konteyneri veya grubu seçip **Etiket ekle** ya da **Seçimi etiketle** ile ad verin. Konteyner adı seçilen kata, istif adı aynı tabandaki tüm katlara uygulanır. Düzenlemek için adına tıklayın. Bir etiketi kaldırmak için alanı boşaltıp kaydedin. PDF’nin M paftaları yerleşim genişliğini, derinliğini, örnek net aralıkları ve görünür sınır paylarını gösterir. E cetveli özel adları, K cetveli komşu mesafelerini listeler.
+
 [Planlayıcıyı aç](https://gkaragoz.github.io/arkas-depo-saha-planlayici/)
 
 **Sınır** modunda iki köşe arasındaki çizgiye gelin ve yeşil **+ Ekle** işaretine tıklayın. Seçili köşeyi sürükleyebilir, **Sil** veya **Del** ile kaldırabilirsiniz. En az üç köşe kalmalıdır. Ctrl+Z son değişikliği geri alır.
