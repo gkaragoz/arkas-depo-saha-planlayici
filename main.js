@@ -10,6 +10,7 @@ import {
   createIcons,
   MapPin,
   Zap,
+  Pentagon,
   Building2,
   Route,
   Lightbulb,
@@ -63,13 +64,17 @@ import {
   defaultPosts,
   poleIssue,
   validPosts,
+  striped,
+  validBounds,
+  useBounds,
 } from './layout.js'
-import { zones, stageNames, stageDifference } from './survey.js'
+import { metrics, regions, stageNames } from './survey.js'
 const icons = () =>
   createIcons({
     icons: {
       MapPin,
       Zap,
+      Pentagon,
       Building2,
       Route,
       Lightbulb,
@@ -121,7 +126,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 2
+const revision = 3
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -156,6 +161,8 @@ let {
   k,
   sample,
   posts = defaultPosts,
+  bounds = striped,
+  stages = regions,
 } = JSON.parse(lastSaved || 'null') || {
   B: demo(),
   k: 1,
@@ -186,14 +193,14 @@ const box = () => {
 }
 const valid = (b) =>
   [b.w, b.d, b.h].every((n) => Number.isFinite(n) && n >= 1 && n <= 50)
-const state = () => ({ B, k, sample, posts })
+const state = () => ({ B, k, sample, posts, bounds, stages })
 function notice(s) {
   clearTimeout(timer)
   el('notice').textContent = s
   timer = setTimeout(() => (el('notice').textContent = ''), 3000)
 }
 function apply(q) {
-  ;({ B, k, sample, posts } = q)
+  ;({ B, k, sample, posts, bounds, stages } = q)
   try {
     if (
       localStorage.getItem(store) !== lastSaved ||
@@ -227,6 +234,8 @@ function commit(
   example = false,
   keepPaths = false,
   nextPosts = posts,
+  nextBounds = bounds,
+  nextStages = stages,
 ) {
   if (!keepPaths) list = preserveStays(list)
   history.push(state())
@@ -237,7 +246,14 @@ function commit(
   }
   if (history.length > 60) history.shift()
   future = []
-  apply({ B: list, k: scale, sample: example, posts: nextPosts })
+  apply({
+    B: list,
+    k: scale,
+    sample: example,
+    posts: nextPosts,
+    bounds: nextBounds,
+    stages: nextStages,
+  })
 }
 function restore(a, b) {
   if (!a.length) return
@@ -379,6 +395,7 @@ function groupDestination(e, show) {
   return moved
 }
 function reset() {
+  editingBounds = false
   lastRun = null
   lighting = false
   post = null
@@ -420,7 +437,196 @@ function art(b) {
  <path id="roof" d="M0 0 45 -17.3l${w} ${w * 0.105} -45 17.3Z"/><use href="#roof" style="fill:white" opacity=".26"/>
  ${Array.from({ length: Math.floor(w / 5) - 1 }, (_, i) => `<path d="M${8 + i * 5} ${i * 0.525 - 1}l37 -14" stroke="white" opacity=".32" stroke-width="2"/>`).join('')}</g>`
 }
+let stageIndex = -1
+function editShape() {
+  return stages[stageIndex] ?? bounds
+}
+function gridStage() {
+  return stages[editingBounds ? stageIndex : +el('zoneLimit').value]
+}
+function revisedStages(poly) {
+  return stages.map((p, i) => (i === stageIndex ? poly : p))
+}
+function commitBoundary(next) {
+  if (stageIndex < 0) commit(B, k, sample, true, posts, next)
+  else commit(B, k, sample, true, posts, bounds, revisedStages(next))
+}
+el('shapeSelect').onchange = (e) => {
+  stageIndex = +e.target.value
+  update()
+}
+el('zoneLimit').onchange = () => update()
+let editingBounds = false,
+  vertexDrag
+const gridKey = store + '-grid'
+let gridSaved = localStorage.getItem(gridKey)
+try {
+  const prefs = JSON.parse(gridSaved)
+  if (
+    prefs &&
+    prefs.values.length === 3 &&
+    prefs.values.every((n) => n >= 1 && n <= 50) &&
+    prefs.gap >= 0 &&
+    prefs.gap <= 50
+  ) {
+    dimensions.forEach((n, i) => (n.value = prefs.values[i]))
+    el('zoneLimit').value = prefs.limit ?? '-1'
+    rot = prefs.rot === 1 ? 1 : 0
+    el('gap').value = prefs.gap
+    tabs('types', prefs.type ?? 3)
+  }
+} catch {
+  gridSaved = null
+}
+function drawGrid(poly, b = box(), cells = null, mask = gridStage()) {
+  const g = gap()
+  v.pavement(
+    poly,
+    valid(b) && g >= 0 && g <= 50 ? b : null,
+    g,
+    k,
+    anchor,
+    posts,
+    cells,
+    mask,
+  )
+  if (valid(box()) && g >= 0 && g <= 50) {
+    const data = JSON.stringify({
+      values: dimensions.map((i) => i.valueAsNumber),
+      rot,
+      gap: g,
+      limit: el('zoneLimit').value,
+      type: [...el('types').children].findIndex((b) =>
+        b.classList.contains('active'),
+      ),
+    })
+    if (gridSaved !== data)
+      try {
+        localStorage.setItem(gridKey, data)
+        gridSaved = data
+      } catch {}
+  }
+}
+function boundaryIssue(poly) {
+  if (stageIndex >= 0)
+    return validBounds(poly, regions[stageIndex])
+      ? ''
+      : 'Etap sınırı kendi üzerinden geçemez veya saha dışına taşamaz.'
+  if (!validBounds(poly))
+    return 'Sınır saha içinde kalmalı ve kendi üzerinden geçmemeli.'
+  const p = yard(k, poly)
+  const blocked = B.find((b) => !b.y && !fits(b, p, []))
+  return blocked ? 'Konteyner #' + blocked.id + ' sınır dışında kalıyor.' : ''
+}
+function displayVertices(poly) {
+  el('usable').textContent = fmt(Math.abs(metrics(poly)[0]) * k * k) + ' m²'
+  v.editVertices(poly, beginVertex)
+}
+function renderBounds() {
+  document.body.classList.toggle('editingBounds', editingBounds)
+  el('boundaryBar').hidden = !editingBounds
+  el('bounds').classList.toggle('chosen', editingBounds)
+  el('bounds').setAttribute('aria-pressed', editingBounds)
+  v.updateStages(
+    stages,
+    editingBounds ? stageIndex : -1,
+    el('regions').classList.contains('on'),
+  )
+  if (editingBounds) displayVertices(editShape())
+  else v.editVertices()
+}
+function beginVertex(e, i) {
+  if (e.button || vertexDrag) return
+  const start = v.floorPoint(e, 0.32)
+  if (!start) return
+  e.preventDefault()
+  const button = e.currentTarget
+  button.setPointerCapture(e.pointerId)
+  v.controls.enabled = false
+  vertexDrag = { button, id: e.pointerId }
+  function move(ev) {
+    if (ev.pointerId !== e.pointerId || !vertexDrag) return
+    const pos = v.floorPoint(ev, 0.32)
+    if (!pos) return
+    const shape = editShape()
+    const next = shape.slice()
+    const x = Math.round((shape[i][0] * k + pos.x - start.x) * 1000) / 1000
+    const z = Math.round((shape[i][1] * k + pos.z - start.z) * 1000) / 1000
+    next[i] = [x / k, z / k]
+    const issue = boundaryIssue(next)
+    vertexDrag.next = next
+    vertexDrag.issue = issue
+    button.classList.toggle('invalid', !!issue)
+    if (!issue) {
+      if (stageIndex < 0) drawGrid(next)
+      else {
+        drawGrid(bounds, box(), null, next)
+        v.updateStages(revisedStages(next), stageIndex, true)
+      }
+      displayVertices(next)
+    }
+    tip(
+      ev,
+      issue || 'X ' + fmt(x, 3) + ' · Z ' + fmt(z, 3) + ' m',
+      issue ? 'invalid' : 'valid',
+    )
+  }
+  button.onpointermove = move
+  button.onpointerup = (ev) => {
+    if (ev.pointerId === e.pointerId) {
+      move(ev)
+      finishVertex(true)
+    }
+  }
+  button.onpointercancel = button.onlostpointercapture = () =>
+    finishVertex(false)
+}
+function finishVertex(save) {
+  if (!vertexDrag) return
+  const { button, id, next, issue } = vertexDrag
+  vertexDrag = null
+  button.onpointerup =
+    button.onpointermove =
+    button.onpointercancel =
+    button.onlostpointercapture =
+      null
+  button.classList.remove('invalid')
+  if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
+  v.controls.enabled = true
+  if (
+    save &&
+    next &&
+    !issue &&
+    JSON.stringify(next) !== JSON.stringify(editShape())
+  )
+    commitBoundary(next)
+  else {
+    update()
+    if (save && issue) notice(issue)
+  }
+}
+click('bounds', () => {
+  if (editingBounds) return stop()
+  reset()
+  editingBounds = true
+  stageIndex = -1
+  el('shapeSelect').value = '-1'
+  camera(false)
+  v.home(k, true)
+  update()
+  notice('Numaralı köşeleri sürükleyin · Esc ile çıkın')
+})
+click('exitBounds', stop)
+click('originalBounds', () => {
+  const original = regions[stageIndex] ?? striped
+  const issue = boundaryIssue(original)
+  if (issue) return notice(issue)
+  commitBoundary(original)
+})
 function update() {
+  useBounds(bounds)
+  const zones = stages.map((p) => Math.abs(metrics(p)[0]))
+  const stageDifference = area(1) - zones.reduce((sum, n) => sum + n, 0)
   roads([])
   const b = draft || selected || box(),
     moving = mode === 'move',
@@ -446,6 +652,11 @@ function update() {
     placing && !batch && valid(b) && gap() >= 0 && gap() <= 50
       ? slots(b, arr, gap(), k, anchor, posts)
       : []
+  if (gridStage() && targets.length) {
+    const clip = yard(k, gridStage())
+    targets = targets.filter((b) => fits(b, clip, []))
+  }
+  drawGrid(bounds, b, placing && !batch && snap && !alt ? targets : null)
   v.showSlots(snap && !alt ? targets : targets.filter((a) => a.y))
   v.refresh()
   el('legend').innerHTML = zones
@@ -654,6 +865,7 @@ function update() {
     (sample ? 'Örnek plan' : 'Yerel kayıt')
   if (saveError) el('saved').textContent = 'Kaydedilemedi'
   renderLights()
+  renderBounds()
   icons()
 }
 let tool = 'lights',
@@ -1079,6 +1291,8 @@ for (const id of ['empty', 'sample'])
       id === 'sample',
       false,
       id === 'sample' ? defaultPosts : posts,
+      id === 'sample' ? striped : bounds,
+      id === 'sample' ? regions : stages,
     )
     dialog.close()
     v.home(1)
@@ -1108,6 +1322,15 @@ click('import', () => el('file').click())
 el('file').onchange = async (e) => {
   try {
     const q = JSON.parse(await e.target.files[0].text())
+    const importedBounds = q.bounds ?? striped
+    const importedStages = q.stages ?? regions
+    if (
+      !Array.isArray(importedStages) ||
+      importedStages.length !== 4 ||
+      !importedStages.every((p, i) => validBounds(p, regions[i]))
+    )
+      throw Error()
+    if (!validBounds(importedBounds)) throw Error()
     const importedPosts = q.posts === undefined ? defaultPosts : q.posts
     if (!validPosts(importedPosts, q.k)) throw Error()
     if (
@@ -1123,7 +1346,7 @@ el('file').onchange = async (e) => {
         ![a.x, a.z, a.y].every(Number.isFinite) ||
         !Number.isSafeInteger(a.id) ||
         !/^#[0-9a-f]{6}$/i.test(a.color) ||
-        !fits(a, yard(q.k), importedPosts) ||
+        !fits(a, yard(q.k, importedBounds), importedPosts) ||
         list.some((b) => b.id === a.id || overlap(a, b, 0)) ||
         (a.y && !list.some((b) => above(b, [a])))
       )
@@ -1148,7 +1371,15 @@ el('file').onchange = async (e) => {
               a.departure >= b.departure,
           )),
     )
-    commit(records, q.k, false, scheduleValid, importedPosts)
+    commit(
+      records,
+      q.k,
+      false,
+      scheduleValid,
+      importedPosts,
+      importedBounds,
+      importedStages,
+    )
     v.home(k)
     dialog.close()
   } catch (error) {
@@ -1372,7 +1603,15 @@ v.canvas.addEventListener(
   'pointerdown',
   (e) => {
     down = e
-    if (studio.active() || lighting || mode || e.button || hand) return
+    if (
+      studio.active() ||
+      editingBounds ||
+      lighting ||
+      mode ||
+      e.button ||
+      hand
+    )
+      return
     if (multi || e.shiftKey) {
       drag = e
     } else {
@@ -1392,6 +1631,7 @@ function endDrag() {
   v.controls.enabled = true
 }
 function abortGesture() {
+  if (vertexDrag) finishVertex(false)
   if (pull) endPull()
   down = null
   endDrag()
@@ -1406,6 +1646,7 @@ window.addEventListener('blur', () => {
   }
 })
 v.canvas.addEventListener('pointermove', (e) => {
+  if (editingBounds) return
   if (studio.active()) return
   if (lighting) {
     if (e.buttons) {
@@ -1479,6 +1720,10 @@ v.canvas.addEventListener('pointerleave', () => {
   v.refresh()
 })
 v.canvas.addEventListener('pointerup', (e) => {
+  if (editingBounds) {
+    down = null
+    return
+  }
   const start = down
   down = null
   if (!start || start.pointerId !== e.pointerId) return
@@ -1550,6 +1795,11 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (studio.active()) return
+  if (vertexDrag) {
+    if (e.key === 'Escape') finishVertex(false)
+    e.preventDefault()
+    return
+  }
   if (pull) {
     if (e.key === 'Escape') endPull()
     e.preventDefault()

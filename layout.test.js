@@ -3,6 +3,30 @@ import assert from 'node:assert/strict'
 import { outline, striped, area, slots, demo, fits, above } from './layout.js'
 import { metrics, zones, regions, perimeters } from './survey.js'
 import { defaultPosts, poleIssue, validPosts, yard } from './layout.js'
+import { validBounds, footprint, intersects } from './layout.js'
+import { copyLane } from './copy.js'
+test('Moving the first corner keeps calibrated obstacles and blocks crossed outlines', () => {
+  const poly = striped.map((a) => a.slice())
+  poly[0] = [11, 9]
+  assert(validBounds(poly))
+  assert(!fits({ x: 32 * 1.1, z: 18 * 1.1, w: 2, d: 2 }, yard(1.1, poly)))
+  ;[poly[4], poly[7]] = [poly[7], poly[4]]
+  assert(!validBounds(poly))
+})
+test('Diagonal road reserves only its actual width and stops a row of copies', () => {
+  const road = [60, 30, 0.12, 44, 'road', 22, 4, Math.PI / 4]
+  const start = { x: 40, z: 30, w: 5, d: 2, h: 2, y: 0, color: '#ee0000' }
+  assert(!intersects(footprint(road, 1), { ...start, x: 67 }))
+  assert(intersects(footprint(road, 1), { ...start, x: 60 }))
+  assert.deepEqual(
+    copyLane(start, 'x', 1, 1, [start], 1, [road]).result.map((b) => b.x),
+    [46, 52],
+  )
+  assert.equal(
+    copyLane({ ...start, y: 2 }, 'z', 1, 0, [start], 1, []).result.length,
+    0,
+  )
+})
 test('Edited poles block scaled container footprints and respect exclusions', () => {
   assert(validPosts(defaultPosts, 1))
   assert(!validPosts([...defaultPosts, defaultPosts[0]], 1))

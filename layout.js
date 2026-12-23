@@ -154,7 +154,60 @@ export const colors = [
   '#ee5161',
   '#536582',
 ]
-export const yard = (k) => striped.map((p) => p.map((n) => n * k))
+let activeBounds = striped
+export function useBounds(bounds) {
+  activeBounds = bounds
+}
+const scales = new WeakMap()
+export function yard(k, points = activeBounds) {
+  const scaled = points.map((p) => p.map((n) => n * k))
+  scales.set(scaled, k)
+  return scaled
+}
+function cross([x, z], [u, v], [a, b]) {
+  return (u - x) * (b - z) - (v - z) * (a - x)
+}
+function crosses(a, b, c, d) {
+  return (
+    cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
+  )
+}
+export function validBounds(points, reference = striped) {
+  if (
+    !Array.isArray(points) ||
+    points.length !== reference.length ||
+    !points.every(
+      (p, i) =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every(Number.isFinite) &&
+        (inside(p[0], p[1], outline) ||
+          (p[0] === reference[i][0] && p[1] === reference[i][1])),
+    )
+  )
+    return false
+  return points.every((a, i) => {
+    const b = points[(i + 1) % points.length]
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5) return false
+    if (
+      reference === striped &&
+      outline.some((p, j) =>
+        crosses(a, b, p, outline[(j + 1) % outline.length]),
+      )
+    )
+      return false
+    return points.every((p, j) => {
+      if (
+        p !== a &&
+        p !== b &&
+        Math.abs(cross(a, b, p)) < 1e-6 &&
+        (p[0] - a[0]) * (p[0] - b[0]) + (p[1] - a[1]) * (p[1] - b[1]) <= 0
+      )
+        return false
+      return !crosses(a, b, p, points[(j + 1) % points.length])
+    })
+  })
+}
 export function area(k) {
   const p = outline.map((q) => q.map((n) => n * k))
   return Math.abs(
@@ -179,11 +232,27 @@ export function fits({ x, z, w, d }, p, posts = poles) {
     b = x + w / 2,
     c = z - d / 2,
     e = z + d / 2
-  const k = p[0][0] / 4
+  const k = scales.get(p) ?? 1
   return (
     !posts.some((item) => intersects({ x, z, w, d }, footprint(item, k))) &&
     [a, b].every((X) => [c, e].every((Z) => inside(X, Z, p))) &&
-    !p.some(([X, Z]) => X > a && X < b && Z > c && Z < e)
+    !p.some(([X, Z]) => X > a && X < b && Z > c && Z < e) &&
+    !p.some((u, i) => {
+      const v = p[(i + 1) % p.length]
+      if (
+        (u[0] <= a && v[0] <= a) ||
+        (u[0] >= b && v[0] >= b) ||
+        (u[1] <= c && v[1] <= c) ||
+        (u[1] >= e && v[1] >= e)
+      )
+        return false
+      return (
+        crosses(u, v, [a, c], [a, e]) ||
+        crosses(u, v, [b, c], [b, e]) ||
+        crosses(u, v, [a, c], [b, c]) ||
+        crosses(u, v, [a, e], [b, e])
+      )
+    })
   )
 }
 const same = (a, b) =>
@@ -193,9 +262,7 @@ export const above = (a, B) =>
 export function slots(t, B, g, k, anchor, posts) {
   const p = yard(k),
     list = [],
-    seen = new Set(),
-    dx = t.w + g,
-    dz = t.d + g
+    seen = new Set()
   function add(x, z, y = 0) {
     const key = [x, z, y].map((v) => v.toFixed(5)).join()
     if (seen.has(key)) return
@@ -223,11 +290,24 @@ export function slots(t, B, g, k, anchor, posts) {
       }
     }
   }
-  let X = anchor?.x ?? t.w / 2 + 4 * k + 0.05,
-    Z = anchor?.z ?? t.d / 2 + 4 * k + 0.05
-  for (let x = X % dx; x < 332 * k; x += dx)
-    for (let z = Z % dz; z < 193 * k; z += dz) add(x, z)
+  gridCells(t, g, k, anchor, p, add)
   return list
+}
+export function gridCells(t, g, k, anchor, p, add) {
+  const dx = t.w + g,
+    dz = t.d + g
+  if (!(dx >= 1 && dz >= 1)) return
+  const xs = p.map((a) => a[0]),
+    zs = p.map((a) => a[1])
+  const xmin = Math.min(...xs),
+    zmin = Math.min(...zs),
+    xmax = Math.max(...xs),
+    zmax = Math.max(...zs)
+  const X = anchor?.x ?? t.w / 2 + 4 * k + 0.05,
+    Z = anchor?.z ?? t.d / 2 + 4 * k + 0.05
+  for (let x = X + Math.ceil((xmin - X) / dx) * dx; x < xmax; x += dx)
+    for (let z = Z + Math.ceil((zmin - Z) / dz) * dz; z < zmax; z += dz)
+      add(x, z)
 }
 export function demo() {
   const B = []

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-IcnmNeWV.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BqHz1bwA.css">
+    <script type="module" crossorigin src="./assets/index-M3Cd4neE.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Ls7L8jRm.css">
   </head>
   <body>
     <header>
@@ -37,6 +37,9 @@
         </button>
         <button id="lanes" title="Yol çiz">
           <i data-lucide="route"></i><span>Yol</span>
+        </button>
+        <button id="bounds" title="İç yerleşim sınırını düzenle">
+          <i data-lucide="pentagon"></i><span>Sınır</span>
         </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
@@ -69,6 +72,18 @@
       <section class="card" id="timeline" hidden></section>
       <div id="vehicleTag" hidden></div>
       <div id="selectionTag" hidden></div>
+      <div id="boundaryBar" class="card" hidden>
+        <select id="shapeSelect" aria-label="Düzenlenecek sınır">
+          <option value="-1">İç alan</option>
+          <option value="0">1. Etap</option>
+          <option value="1">2. Etap</option>
+          <option value="2">3. Etap</option>
+          <option value="3">4. Etap</option>
+        </select>
+        <b id="usable"></b>
+        <button id="originalBounds">İlk sınıra dön</button>
+        <button id="exitBounds" class="primary">Bitir</button>
+      </div>
       <section id="stats">
         <div>
           <em><i data-lucide="container"></i></em>
@@ -200,7 +215,20 @@
             <svg viewBox="0 0 280 106" id="art"></svg>
           </div>
           <div id="options">
-            <label>Konteyner tipi</label>
+            <div class="row">
+              <label>Konteyner tipi</label>
+              <select
+                id="zoneLimit"
+                aria-label="Izgara alanı"
+                title="Izgarayı bir etapla sınırla"
+              >
+                <option value="-1">Tüm saha</option>
+                <option value="0">1. Etap</option>
+                <option value="1">2. Etap</option>
+                <option value="2">3. Etap</option>
+                <option value="3">4. Etap</option>
+              </select>
+            </div>
             <div class="tabs" id="types">
               <button>20' DC</button><button class="active">40' DC</button
               ><button>40' HC</button><button>Özel</button>

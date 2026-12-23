@@ -2,7 +2,14 @@ import { traffic } from './traffic.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { regions } from './survey.js'
-import { outline, striped, footprint, intersects } from './layout.js'
+import {
+  outline,
+  gridCells,
+  yard,
+  fits,
+  footprint,
+  intersects,
+} from './layout.js'
 export const renderer = new T.WebGLRenderer({
   antialias: true,
   preserveDrawingBuffer: true,
@@ -216,37 +223,137 @@ function shed(x, z, w, d, h, blue = false, a = 0) {
 }
 box(140, -1, 50, 4500, 1, 4500, 0xd3dceb)
 flush(land)
-const patch = striped
 slab(outline, 0xc0cde0, 0.1)
 path([...outline, outline[0]], 0.84, 0x4a74df, 0.15)
-slab(patch, 0xb4c2da, 0.16)
-path([...patch, patch[0]], 1.7, 0xffffff, 0.2)
-path([...patch, patch[0]], 1.04, 0x164aff, 0.24)
-for (let i = 0; i < patch.length; i++)
-  box(...[patch[i][0], 0.26, patch[i][1], 1.4, 0.1, 1.4, 0x285aec])
-// Clip pavement markings to each row of the yard
-for (let z = 2; z < 193; z += 2.7) {
-  let xs = []
-  patch.forEach(([x, y], i) => {
-    const [u, v] = patch[(i + 1) % patch.length]
-    if (y > z != v > z) xs.push(x + ((u - x) * (z - y)) / (v - y))
-  })
-  xs.sort((a, b) => a - b)
-  for (let j = 0; j < xs.length; j += 2)
-    for (let x = 2; x < 326; x += 14) {
-      let a = Math.max(x, xs[j] + 1),
-        b = Math.min(x + 13, xs[j + 1] - 1)
-      if (a < b) line([a, z], [b, z], 0.23, 0xf7faff, 0.19)
-    }
-}
-for (let x = 2; x < 325; x += 14)
-  for (let z = 2; z < 190; z += 2.7) {
-    if (
-      z < Math.min(163 + (x - 116) * 0.14, x < 118 ? 47 : 190) &&
-      x < 157 + 1.2 * z
+const surface = new T.Group()
+land.add(surface)
+let oldBounds, oldPaint, oldObjects, oldTargets
+const paint = new T.LineSegments(
+  new T.BufferGeometry(),
+  new T.LineBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.64,
+  }),
+)
+scene.add(paint)
+const floor = new T.Mesh(
+  new T.BufferGeometry(),
+  new T.MeshStandardMaterial({ color: 0xb4c2da }),
+)
+floor.rotation.x = -Math.PI / 2
+floor.position.y = 0.16
+floor.receiveShadow = true
+land.add(floor)
+export function pavement(points, t, g, k, anchor, posts, targets, mask) {
+  const changed = oldBounds !== points
+  if (changed) {
+    oldBounds = points
+    clear(surface)
+    floor.geometry.dispose()
+    floor.geometry = new T.ShapeGeometry(
+      new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z))),
     )
-      line([x, z], [x, z + 2.7], 0.21, 0xf7faff, 0.19)
+    path([...points, points[0]], 1.5, 0xffffff, 0.2)
+    path([...points, points[0]], 0.88, 0x164aff, 0.24)
+    for (const [x, z] of points) box(x, 0.26, z, 1.4, 0.1, 1.4, 0x285aec)
+    flush(surface, cube, mat, false)
   }
+  const key = [t?.w, t?.d, g, k, anchor?.x, anchor?.z, mask].join(',')
+  if (
+    !changed &&
+    key === oldPaint &&
+    posts === oldObjects &&
+    targets === oldTargets
+  )
+    return
+  oldPaint = key
+  oldObjects = posts
+  oldTargets = targets
+  const lines = []
+  const polygon = yard(k, points)
+  const clip = mask && yard(k, mask)
+  function mark(x, z) {
+    const a = x - t.w / 2,
+      b = x + t.w / 2,
+      c = z - t.d / 2,
+      d = z + t.d / 2,
+      h = 0.195
+    lines.push(
+      a,
+      h,
+      c,
+      b,
+      h,
+      c,
+      b,
+      h,
+      c,
+      b,
+      h,
+      d,
+      b,
+      h,
+      d,
+      a,
+      h,
+      d,
+      a,
+      h,
+      d,
+      a,
+      h,
+      c,
+    )
+  }
+  if (t) {
+    if (targets) {
+      for (const q of targets) if (!q.y) mark(q.x, q.z)
+    } else
+      gridCells(t, g, k, anchor, polygon, (x, z) => {
+        const cell = { x, z, w: t.w, d: t.d }
+        if ((!clip || fits(cell, clip, [])) && fits(cell, polygon, posts))
+          mark(x, z)
+      })
+  }
+  paint.geometry.dispose()
+  paint.geometry = new T.BufferGeometry()
+  paint.geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(lines, 3),
+  )
+  refresh()
+}
+let nodes = []
+export function editVertices(points, begin) {
+  if (!points || nodes.length !== points.length) {
+    nodes.forEach((n) => n.button.remove())
+    nodes = []
+    if (!points) return
+  }
+  points.forEach(([x, z], i) => {
+    let node = nodes[i]
+    if (!node) {
+      const button = document.createElement('button')
+      button.className = 'vertex'
+      button.textContent = i + 1
+      button.setAttribute('aria-label', 'Köşe ' + (i + 1))
+      button.onpointerdown = (e) => begin(e, i)
+      canvas.parentElement.append(button)
+      node = nodes[i] = { button }
+    }
+    node.point = new T.Vector3(x * land.scale.x, 0.32, z * land.scale.x)
+  })
+  refresh()
+}
+function positionVertices() {
+  for (const { point, button } of nodes) {
+    const p = point.clone().project(cam)
+    button.style.left = (1 + p.x) * 50 + '%'
+    button.style.top = (1 - p.y) * 50 + '%'
+    button.style.visibility = Math.abs(p.z) <= 1 ? 'visible' : 'hidden'
+  }
+}
 // Control points from the wide 2199.57 m ruler view
 road(
   [
@@ -744,9 +851,38 @@ regionPoints.forEach((p, i) => {
   label.hidden = true
   document.querySelector('main').append(label)
   stageLabels.push({ o, label })
-  path([...p, p[0]], 0.68, color, 0.31)
 })
-flush(areas, cube, mat, false)
+const stageEdges = new T.Group()
+areas.add(stageEdges)
+let lastStages, lastHighlight
+export function updateStages(stages, highlight, visible) {
+  areas.visible = visible || highlight >= 0
+  if (lastStages === stages && lastHighlight === highlight) return
+  clear(stageEdges)
+  stages.forEach((points, i) => {
+    const { o } = stageLabels[i]
+    if (lastStages?.[i] !== points) {
+      o.geometry.dispose()
+      o.geometry = new T.ShapeGeometry(
+        new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z))),
+      )
+      centres[i] = [0, 1].map(
+        (axis) => points.reduce((s, p) => s + p[axis], 0) / points.length,
+      )
+    }
+    o.material.opacity = highlight < 0 || highlight === i ? 0.31 : 0.05
+    path(
+      [...points, points[0]],
+      highlight === i ? 1.25 : 0.68,
+      o.material.color.getHex(),
+      0.31,
+    )
+  })
+  flush(stageEdges, cube, mat, false)
+  lastStages = stages
+  lastHighlight = highlight
+  refresh()
+}
 areas.visible = false
 export function highlightStages(ids) {
   stageLabels.forEach(({ o, label }, i) => {
@@ -995,6 +1131,7 @@ function frame(now = 0) {
   scale.textContent = m + ' m'
   renderer.render(scene, cam)
   if (handleBox) positionHandles()
+  if (nodes.length) positionVertices()
   badges.forEach((badge, i) => {
     const p = lampPoint(lampList[i])
     badge.hidden = Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1

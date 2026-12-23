@@ -134,6 +134,85 @@ canvas {
 canvas:active {
   cursor: grabbing;
 }
+.planning #tools #bounds,
+.editingBounds
+  main
+  :is(aside, nav, #stats, #traffic, #hint, #projection, #legend, .stageLabel) {
+  display: none !important;
+}
+#boundaryBar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#boundaryBar button {
+  padding: 8px 12px;
+}
+#shapeSelect,
+#zoneLimit {
+  font: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  color: #2357cc;
+  background: #edf3ff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px;
+}
+@media (max-width: 470px) {
+  #boundaryBar:not([hidden]) {
+    width: 94%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+.vertex {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  background: #235cf1;
+  color: white;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px #0d276677;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  padding: 0;
+  font-size: 11px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.vertex:hover,
+.vertex:active {
+  background: #123498;
+  color: white;
+  cursor: grabbing;
+}
+.vertex.invalid {
+  background: #cd3044;
+}
+@media (max-width: 580px) {
+  #boundaryBar:not([hidden]) {
+    gap: 4px;
+    font-size: 10px;
+  }
+  #boundaryBar button {
+    font-size: 10px;
+    padding: 6px 4px;
+  }
+}
+button svg {
+  pointer-events: none;
+}
 .copyHandle {
   position: absolute;
   width: 25px;
@@ -1081,12 +1160,48 @@ aside.editing #art {
 .planning #tools :is(#lanes, #offices) {
   display: none;
 }
-@media (max-width: 1400px) {
+header button,
+#saved {
+  white-space: nowrap;
+}
+@media (max-width: 1520px) {
+  header {
+    gap: 4px;
+    padding-inline: 14px;
+  }
+  header .divider {
+    margin-inline: 5px;
+  }
   header #tools button {
     padding: 0 8px;
   }
   header #tools {
     margin-right: 0;
+  }
+}
+@media (max-width: 1350px) {
+  header #saved {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  header #clearAll span,
+  header .divider {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  header #export span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  header #project {
+    display: none;
   }
 }
 @media (max-width: 1300px) {
