@@ -1,0 +1,637 @@
+import { traffic } from './traffic.js'
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { regions } from './survey.js'
+import { outline, striped, poles } from './layout.js'
+export const renderer = new T.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: true,
+})
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFShadowMap
+export const canvas = renderer.domElement
+document.querySelector('main').prepend(canvas)
+const scene = new T.Scene(),
+  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3500)
+scene.background = new T.Color(0xe5edf7)
+export const controls = new OrbitControls(cam, canvas)
+controls.maxPolarAngle = 1.4
+controls.minZoom = 0.2
+controls.maxZoom = 24
+controls.screenSpacePanning = false
+controls.mouseButtons = {
+  LEFT: T.MOUSE.ROTATE,
+  MIDDLE: T.MOUSE.PAN,
+  RIGHT: T.MOUSE.PAN,
+}
+const sun = new T.DirectionalLight(0xfff8ec, 2.05)
+sun.castShadow = true
+sun.position.set(-58, 330, -64)
+renderer.shadowMap.autoUpdate = false
+sun.target.position.set(160, 0, 75)
+Object.assign(sun.shadow.camera, {
+  left: -340,
+  right: 340,
+  top: 340,
+  bottom: -340,
+  near: 1,
+  far: 820,
+})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.normalBias = 0.17
+sun.shadow.bias = -0.00016
+scene.add(sun, sun.target, new T.HemisphereLight(0xffffff, 0xc5d4fa, 2.05))
+const land = new T.Group(),
+  cargo = new T.Group(),
+  guides = new T.Group()
+scene.add(land, cargo, guides)
+const cube = new T.BoxGeometry(),
+  mat = new T.MeshStandardMaterial(),
+  dummy = new T.Object3D()
+let batch = []
+function box(x, y, z, w, h, d, color, a = 0) {
+  batch.push([x, y, z, w, h, d, color, a])
+}
+function flush(group, geom = cube, m = mat, shadow = true) {
+  if (!batch.length) return
+  const mesh = new T.InstancedMesh(geom, m, batch.length)
+  batch.forEach(([x, y, z, w, h, d, color, a], i) => {
+    dummy.position.set(x, y, z)
+    dummy.scale.set(w, h, d)
+    dummy.rotation.y = a
+    dummy.updateMatrix()
+    mesh.setMatrixAt(i, dummy.matrix)
+    mesh.setColorAt(i, new T.Color(color))
+  })
+  mesh.castShadow = mesh.receiveShadow = shadow
+  group.add(mesh)
+  batch = []
+  return mesh
+}
+function clear(group) {
+  for (const o of [...group.children]) {
+    group.remove(o)
+    o.dispose?.()
+  }
+}
+function slab(points, color, h) {
+  const s = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
+  const o = new T.Mesh(
+    new T.ShapeGeometry(s),
+    new T.MeshStandardMaterial({ color }),
+  )
+  o.rotation.x = -Math.PI / 2
+  o.position.y = h
+  o.receiveShadow = true
+  land.add(o)
+}
+function line([x, z], [X, Z], width, col, h = 0.05) {
+  box(
+    (x + X) / 2,
+    h,
+    (z + Z) / 2,
+    Math.hypot(X - x, Z - z),
+    0.035,
+    width,
+    col,
+    -Math.atan2(Z - z, X - x),
+  )
+}
+function path(p, w, c, h) {
+  p.slice(1).forEach((q, i) => line(p[i], q, w, c, h))
+}
+function road(p, w) {
+  path(p, w + 3, 0xf6f8ff, 0.01)
+  path(p, w, 0xa6b2c9, 0.06)
+  for (let i = 1; i < p.length; i++) {
+    const [x, z] = p[i - 1],
+      [X, Z] = p[i],
+      l = Math.hypot(X - x, Z - z)
+    for (let j = 1; j < l - 3; j += 7)
+      line(
+        ...[j, j + 3].map((t) => [
+          x + (t * (X - x)) / l,
+          z + (t * (Z - z)) / l,
+        ]),
+        0.24,
+        0xffffff,
+        0.11,
+      )
+  }
+}
+function shed(x, z, w, d, h, blue = false, a = 0) {
+  const roof = blue ? 0x416ad0 : 0xc0cce1,
+    side = blue ? 0x3458b9 : 0xe3e9f5
+  function part(u, y, v, W, H, D, c) {
+    box(
+      x + u * Math.cos(a) + v * Math.sin(a),
+      y,
+      z + v * Math.cos(a) - u * Math.sin(a),
+      W,
+      H,
+      D,
+      c,
+      a,
+    )
+  }
+  part(0, h / 2, 0, w, h, d, side)
+  part(0, h, 0, w + 1, 0.55, d + 1, roof)
+  for (let j = -w / 2 + 1; j < w / 2; j += 3)
+    part(j, h + 0.34, 0, 0.22, 0.19, d, blue ? 0x83a4f4 : 0xf9fbff)
+  for (let j = -d / 2 + 6; j < d / 2; j += 14) {
+    part(0, h + 0.53, j, w, 0.35, 1.4, blue ? 0x90b0ed : 0xf6f9fd)
+    for (let i = -w / 2 + 5; i < w / 2 - 4; i += 13)
+      part(i, h + 0.79, j, 6, 0.2, 1, 0xe4f0ff)
+  }
+  for (let u = -w / 2 + 6; u < w / 2 - 4; u += 10) {
+    part(u, 2.5, d / 2, 4.8, 5, 0.6, 0x536787)
+    part(u, 5.4, d / 2, 6, 0.35, 2, 0xffffff)
+  }
+}
+box(140, -1, 50, 4500, 1, 4500, 0xd3dceb)
+flush(land)
+const patch = striped
+slab(outline, 0xc0cde0, 0.1)
+path([...outline, outline[0]], 0.84, 0x4a74df, 0.15)
+slab(patch, 0xb4c2da, 0.16)
+path([...patch, patch[0]], 1.7, 0xffffff, 0.2)
+path([...patch, patch[0]], 1.04, 0x164aff, 0.24)
+for (let i = 0; i < patch.length; i++)
+  box(...[patch[i][0], 0.26, patch[i][1], 1.4, 0.1, 1.4, 0x285aec])
+// Clip pavement markings to each row of the yard
+for (let z = 2; z < 193; z += 2.7) {
+  let xs = []
+  patch.forEach(([x, y], i) => {
+    const [u, v] = patch[(i + 1) % patch.length]
+    if (y > z != v > z) xs.push(x + ((u - x) * (z - y)) / (v - y))
+  })
+  xs.sort((a, b) => a - b)
+  for (let j = 0; j < xs.length; j += 2)
+    for (let x = 2; x < 326; x += 14) {
+      let a = Math.max(x, xs[j] + 1),
+        b = Math.min(x + 13, xs[j + 1] - 1)
+      if (a < b) line([a, z], [b, z], 0.23, 0xf7faff, 0.19)
+    }
+}
+for (let x = 2; x < 325; x += 14)
+  for (let z = 2; z < 190; z += 2.7) {
+    if (
+      z < Math.min(163 + (x - 116) * 0.14, x < 118 ? 47 : 190) &&
+      x < 157 + 1.2 * z
+    )
+      line([x, z], [x, z + 2.7], 0.21, 0xf7faff, 0.19)
+  }
+// Control points from the wide 2199.57 m ruler view
+road(
+  [
+    [-600, 186],
+    [-339, 181],
+    [-165, 180],
+    [118, 181],
+    [186, 181],
+    [377, 221],
+    [394, 211],
+    [402, 183],
+  ],
+  10,
+)
+road(
+  [
+    [-165, -35],
+    [-165, 180],
+    [-154, 450],
+  ],
+  10,
+)
+road(
+  [
+    [-266, -322],
+    [-300, -268],
+    [-374, -225],
+    [-361, 114],
+    [-339, 181],
+    [-279, 450],
+  ],
+  15,
+)
+road(
+  [
+    [-490, -435],
+    [-210, -320],
+    [5, -246],
+    [380, -132],
+    [850, 10],
+  ],
+  25,
+)
+road(
+  [
+    [-320, -400],
+    [220, -300],
+    [750, -195],
+  ],
+  14,
+)
+slab(
+  [
+    [-160, -326],
+    [460, -140],
+    [600, 220],
+    [420, 135],
+  ],
+  0xb5daca,
+  0.018,
+)
+slab(
+  [
+    [-170, 194],
+    [-85, 194],
+    [-89, 279],
+    [-162, 279],
+  ],
+  0xb5daca,
+  0.018,
+)
+const rail = [
+  [-566, -496],
+  [-266, -322],
+  [-38, -190],
+  [321, 80],
+  [424, 167],
+  [565, 303],
+  [780, 540],
+]
+path(rail, 31, 0xa0abc0, 0.07)
+for (let n = -2; n <= 2; n++) {
+  const pts = rail.map(([x, z]) => [x, z + n * 6])
+  path(pts, 3.4, 0x78849d, 0.13)
+  for (let i = 1; i < pts.length; i++) {
+    const [x, z] = pts[i - 1],
+      [a, b] = pts[i],
+      l = Math.hypot(a - x, b - z),
+      angle = -Math.atan2(b - z, a - x)
+    for (let t = 0; t < l; t += 2)
+      box(
+        x + ((a - x) * t) / l,
+        0.18,
+        z + ((b - z) * t) / l,
+        0.35,
+        0.13,
+        3,
+        0xbac3d3,
+        angle,
+      )
+  }
+  for (let j of [-1, 1])
+    path(
+      pts.map(([x, z]) => [x, z + j]),
+      0.22,
+      0x45526c,
+      0.28,
+    )
+}
+shed(-37, 108, 203, 67, 10)
+for (let i = 0; i < 12; i++) {
+  const d = 208 - i * 17
+  shed(-155 + i * 23, -10 - d / 2, 23, d, 13, true)
+}
+shed(-85, 12, 74, 44, 12, true)
+shed(-257, -119, 142, 182, 15)
+shed(-235, -220, 99, 20, 14)
+shed(-294, 140, 40, 40, 7)
+shed(-430, 55, 55, 101, 12, true)
+shed(-318, 261, 45, 99, 10, false, 0.37)
+shed(-270, 285, 50, 74, 10, false, 0.37)
+shed(-16, 246, 81, 86, 9)
+shed(98, 228, 68, 47, 8, false, -0.12)
+shed(216, 289, 182, 53, 14, true, -0.22)
+shed(375, 370, 360, 67, 15, false, -0.22)
+shed(374, 178, 11, 12, 4, false, -0.15)
+for (let i = 0; i < 8; i++)
+  shed(303 + i * 45, -200 + i * 9, 24, 34, 7, false, -0.18)
+for (let i = 0; i < 12; i++) {
+  let x = -132 + i * 17
+  box(x, 1.85, 153, 10, 3, 2.5, 0xfcfdff)
+  box(x + 5.9, 1.5, 153, 2, 2.6, 2.5, i % 2 ? 0x3a70e8 : 0xfb8157)
+  for (let j of [-4, 3, 5.9]) box(x + j, 0.6, 153, 1.3, 1.2, 2.6, 0x475672)
+}
+for (let i = 0; i < 12; i++) {
+  let x = 6 + i * 12
+  box(x, 4, -4, 0.28, 8, 0.28, 0x70819f)
+  box(x, 8, -4, 2, 0.3, 1, 0xf9fbff)
+}
+for (const [x, z] of poles) {
+  box(x, 5, z, 0.36, 10, 0.36, 0x566681)
+  box(x, 10, z, 2.6, 0.35, 0.65, 0x344967)
+  box(x, 10.3, z, 2.5, 0.2, 0.65, 0xf0f4ff)
+  box(x, 0.45, z, 0.64, 0.65, 0.64, 0x8592aa)
+}
+let seed = 31
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const trees = []
+function tree(x, z) {
+  const h = 3.6 + rand() * 6
+  box(x, h * 0.32, z, 0.56, h * 0.64, 0.56, 0x8c8e91)
+  trees.push([
+    x,
+    h * 0.87,
+    z,
+    h * 0.55,
+    h * 0.66,
+    h * 0.55,
+    [0x45a687, 0x70bb8b, 0x388e83, 0x8dcfa0][Math.floor(rand() * 4)],
+    rand() * 6,
+  ])
+}
+for (let i = 0; i < 4100; i++) {
+  let x = rand() * 1000 - 300,
+    z = rand() * 590 - 325
+  if (
+    z < x * 0.75 - 192 &&
+    Math.abs(z - x * 0.306 + 247) > 22 &&
+    z > x * 0.21 - 334
+  )
+    tree(x, z)
+}
+for (let i = 0; i < 105; i++) tree(-161 + rand() * 67, 199 + rand() * 71)
+for (let i = 0; i < 45; i++) {
+  tree(-148 + i * 5, 165 + rand() * 3)
+  tree(-155 + rand() * 3, 150 - i * 6)
+}
+for (let i = 0; i < 23; i++) tree(-8 + rand() * 2, i * 2.5)
+flush(land)
+batch = trees
+flush(land, new T.DodecahedronGeometry(1, 0))
+const tex = document.createElement('canvas')
+tex.width = 512
+tex.height = 128
+const ctx = tex.getContext('2d')
+ctx.fillStyle = '#eee'
+ctx.fillRect(0, 0, 512, 128)
+for (let i = 9; i < 502; i += 14) {
+  ctx.fillStyle = '#bbb'
+  ctx.fillRect(i, 5, 6, 118)
+  ctx.fillStyle = 'white'
+  ctx.fillRect(i + 6, 5, 3, 118)
+}
+ctx.strokeStyle = '#888'
+ctx.lineWidth = 4
+ctx.strokeRect(1, 1, 510, 126)
+const map = new T.CanvasTexture(tex)
+map.colorSpace = T.SRGBColorSpace
+map.anisotropy = 8
+const rib = new T.MeshStandardMaterial({ map }),
+  end = new T.MeshStandardMaterial()
+const normal = [end, end, rib, rib, rib, rib],
+  turned = [rib, rib, rib, rib, end, end]
+let pick = [],
+  markers
+export function draw(B, k, id) {
+  renderer.shadowMap.needsUpdate = true
+  land.scale.set(k, 1, k)
+  clear(cargo)
+  pick = []
+  for (let r of [false, true]) {
+    const group = B.filter((b) => b.w < b.d === r)
+    for (const b of group)
+      box(b.x, b.y + 0.3 + b.h / 2, b.z, b.w, b.h, b.d, b.color)
+    const o = flush(cargo, cube, r ? turned : normal)
+    if (o) {
+      o.userData.items = group
+      pick.push(o)
+    }
+  }
+  for (const b of B) {
+    const { x, z, y, w, d, h } = b
+    for (let s of [-1, 1])
+      for (let t of [-1, 1]) {
+        box(
+          x + s * (w / 2 - 0.07),
+          y + 0.3 + h / 2,
+          z + t * (d / 2 - 0.07),
+          0.16,
+          h,
+          0.16,
+          0x40516c,
+        )
+        box(
+          x + (w > d ? (s * w) / 2 : s * w * 0.19),
+          y + 0.3 + h / 2,
+          z + (w > d ? t * d * 0.19 : (t * d) / 2),
+          0.085,
+          h * 0.91,
+          0.085,
+          0xecf1ff,
+        )
+      }
+    if (id.has(b.id)) border(b, 0x16e3ff, 0.38)
+  }
+  flush(cargo)
+}
+function border({ x, y, z, w, d, h }, c, l) {
+  for (const s of [-1, 1]) {
+    box(x, y + h + 0.42, z + (s * d) / 2, w + l, l, l, c)
+    box(x + (s * w) / 2, y + h + 0.42, z, l, l, d, c)
+  }
+}
+const areas = new T.Group()
+land.add(areas)
+const regionPoints = regions
+regionPoints.forEach((p, i) => {
+  const s = new T.Shape(p.map(([x, z]) => new T.Vector2(x, -z)))
+  const color = [0x2563ff, 0x0eb092, 0x8354ea, 0xff812c][i]
+  const o = new T.Mesh(
+    new T.ShapeGeometry(s),
+    new T.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.31,
+      depthWrite: false,
+    }),
+  )
+  o.rotation.x = -Math.PI / 2
+  o.position.y = 0.29
+  areas.add(o)
+  path([...p, p[0]], 0.68, color, 0.31)
+})
+flush(areas, cube, mat, false)
+areas.visible = false
+export function toggleAreas() {
+  areas.visible = !areas.visible
+  refresh()
+  return areas.visible
+}
+export function wide(k) {
+  home(k, true)
+  controls.target.set(40 * k, 0, -20 * k)
+  cam.position.copy(controls.target).add(new T.Vector3(0, 700, 0.001))
+  cam.zoom = Math.min(cam.top / 450, cam.right / 680) / k
+  cam.updateProjectionMatrix()
+  controls.update()
+  refresh()
+}
+const wire = new T.MeshBasicMaterial({
+  color: 0x165eff,
+  transparent: true,
+  opacity: 0.56,
+})
+export function showSlots(arr) {
+  clear(guides)
+  for (const b of arr) border({ ...b, h: 0 }, 0, 0.15)
+  for (const row of batch) row[6] = 0xffffff
+  flush(guides, cube, wire, false)
+  for (const b of arr) box(b.x, b.y + 0.39, b.z, b.w, 0.045, b.d, 0xffffff)
+  markers = flush(guides, cube, fill, false)
+  if (markers) markers.userData.items = arr
+}
+const fill = new T.MeshBasicMaterial({
+  color: 0x3989ff,
+  transparent: true,
+  opacity: 0.21,
+  depthWrite: false,
+})
+const ghost = new T.Mesh(
+  cube,
+  new T.MeshBasicMaterial({ color: 0x04c793, transparent: true, opacity: 0.7 }),
+)
+scene.add(ghost)
+export function preview(b) {
+  ghost.visible = !!b
+  if (b) {
+    ghost.scale.set(b.w, b.h, b.d)
+    ghost.position.set(b.x, 0.3 + b.y + b.h / 2, b.z)
+  }
+}
+preview()
+const ray = new T.Raycaster()
+export function hit(e, placing) {
+  const r = canvas.getBoundingClientRect()
+  ray.setFromCamera(
+    {
+      x: ((e.clientX - r.x) / r.width) * 2 - 1,
+      y: 1 - ((e.clientY - r.y) / r.height) * 2,
+    },
+    cam,
+  )
+  const h = ray.intersectObjects(
+    placing && markers ? [markers, ...pick] : pick,
+    false,
+  )[0]
+  if (h && (!placing || h.object === markers))
+    return h.object.userData.items[h.instanceId]
+}
+export function resize() {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight
+  renderer.setSize(w, h, false)
+  const span = Math.max(
+    287,
+    (454 * h) / (innerWidth <= 760 ? w * 0.92 : Math.max(w - 345, w * 0.68)),
+  )
+  cam.top = span / 2
+  cam.bottom = -span / 2
+  cam.right = (span * w) / h / 2
+  cam.left = -cam.right
+  cam.updateProjectionMatrix()
+}
+export function home(k = 1, top = false, b) {
+  resize()
+  refresh()
+  const shift =
+    innerWidth > 760 ? (132 * cam.right * 2) / canvas.clientWidth : -20
+  controls.target.set(
+    b?.x ?? 180 * k + shift,
+    b?.y ?? 0,
+    b?.z ?? 93 * k - (top ? 0 : shift * 0.345),
+  )
+  cam.position
+    .copy(controls.target)
+    .add(top ? new T.Vector3(0, 700, 0.001) : new T.Vector3(184, 530, 535))
+  cam.zoom = b ? 4 : 1 / k
+  cam.updateProjectionMatrix()
+  controls.update()
+}
+export function zoom(v) {
+  refresh()
+  cam.zoom = T.MathUtils.clamp(cam.zoom * v, 0.2, 24)
+  cam.updateProjectionMatrix()
+}
+export function pan(active) {
+  controls.mouseButtons.LEFT = active ? T.MOUSE.PAN : T.MOUSE.ROTATE
+}
+const compass = document.querySelector('#north'),
+  scale = document.querySelector('#scale')
+const fleet = traffic(scene)
+export function toggleTraffic() {
+  return fleet.toggle()
+}
+let dirty = true
+controls.addEventListener('change', () => (dirty = true))
+export function refresh() {
+  dirty = true
+}
+new ResizeObserver(() => {
+  resize()
+  refresh()
+}).observe(canvas)
+function frame(now = 0) {
+  requestAnimationFrame(frame)
+  if (!fleet.tick(now, land.scale.x, dirty) && !dirty) return
+  dirty = false
+  compass.style.transform =
+    'rotate(' + (-controls.getAzimuthalAngle() - 0.07) + 'rad)'
+  const unit = (canvas.clientWidth * cam.zoom) / (2 * cam.right)
+  const m =
+    [1, 2, 5, 10, 20, 50, 100, 200, 500].find((v) => unit * v >= 44) || 500
+  scale.style.width = m * unit + 'px'
+  scale.textContent = m + ' m'
+  renderer.render(scene, cam)
+}
+frame()
+export function floorPoint(e) {
+  const r = canvas.getBoundingClientRect()
+  ray.setFromCamera(
+    {
+      x: ((e.clientX - r.x) / r.width) * 2 - 1,
+      y: 1 - ((e.clientY - r.y) / r.height) * 2,
+    },
+    cam,
+  )
+  return ray.ray.intersectPlane(
+    new T.Plane(new T.Vector3(0, 1, 0), -0.3),
+    new T.Vector3(),
+  )
+}
+export function inRect(b, a, e) {
+  const p = new T.Vector3(b.x, b.y + b.h + 0.3, b.z).project(cam)
+  const r = canvas.getBoundingClientRect(),
+    x = r.left + ((p.x + 1) * r.width) / 2,
+    y = r.top + ((1 - p.y) * r.height) / 2
+  return (
+    (x - a.clientX) * (x - e.clientX) <= 0 &&
+    (y - a.clientY) * (y - e.clientY) <= 0
+  )
+}
+let groupPreview
+export function previewGroup(items, ok) {
+  if (groupPreview) {
+    scene.remove(groupPreview)
+    groupPreview.dispose()
+    groupPreview = null
+  }
+  if (items?.length) {
+    groupPreview = new T.InstancedMesh(cube, ghost.material, items.length)
+    ghost.material.color.set(ok ? 0x04c793 : 0xf23b47)
+    items.forEach((b, i) => {
+      dummy.position.set(b.x, b.y + b.h / 2 + 0.3, b.z)
+      dummy.scale.set(b.w, b.h, b.d)
+      dummy.rotation.y = 0
+      dummy.updateMatrix()
+      groupPreview.setMatrixAt(i, dummy.matrix)
+    })
+    scene.add(groupPreview)
+  } else ghost.material.color.set(0x04c793)
+  refresh()
+}

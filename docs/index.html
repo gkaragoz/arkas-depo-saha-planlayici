@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>SahaPlan • Kartepe Depo</title>
+    <script type="module" crossorigin src="./assets/index-vhHaYY4i.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CvffQLOd.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36">
+          <path fill="#2962fa" d="M2 10 18 1l16 9-16 9Z" />
+          <path fill="#123dc9" d="M2 13 16.6 21v15L2 27Z" />
+          <path fill="#608cff" d="M34 13 19.4 21v15L34 27Z" />
+          <path fill="#fff" d="m10 5.5 16 9-2.7 1.6-16-9Z" /></svg
+        >SahaPlan
+      </div>
+      <div class="divider"></div>
+      <button id="project">
+        <i data-lucide="map-pin"></i>Kartepe Depo<i
+          data-lucide="chevron-down"
+        ></i>
+      </button>
+      <div class="spacer"></div>
+      <span id="saved"><i data-lucide="cloud-check"></i>Yerel kayıt</span>
+      <div class="divider"></div>
+      <button id="undo" title="Geri al (Ctrl+Z)">
+        <i data-lucide="undo-2"></i>
+      </button>
+      <button id="redo" title="Yinele (Ctrl+Y)">
+        <i data-lucide="redo-2"></i>
+      </button>
+      <button class="primary" id="export">
+        <i data-lucide="download"></i><span>Dışa aktar</span>
+      </button>
+    </header>
+    <main>
+      <section id="stats">
+        <div>
+          <em><i data-lucide="container"></i></em>
+          <div>Konteyner<strong id="count"></strong></div>
+        </div>
+        <div>
+          <em><i data-lucide="scan"></i></em>
+          <div>Saha alanı<strong id="area"></strong></div>
+        </div>
+        <div>
+          <em><i data-lucide="chart-pie"></i></em>
+          <div>Doluluk<strong id="percent"></strong></div>
+        </div>
+      </section>
+      <nav class="card">
+        <button id="select" class="on" title="Seç ve döndür (Esc)">
+          <i data-lucide="mouse-pointer-2"></i>
+        </button>
+        <button id="multi" title="Toplu seçim · Shift + sürükle">
+          <i data-lucide="square-dashed-mouse-pointer"></i></button
+        ><button id="hand" title="Kaydır"><i data-lucide="hand"></i></button>
+        <button id="grid" title="Yerleşim noktalarını göster">
+          <i data-lucide="grid-2x2"></i>
+        </button>
+        <hr />
+        <button id="regions" title="Ölçülen bölgeler">
+          <i data-lucide="layers"></i>
+        </button>
+        <button id="top" title="Üstten görünüm">
+          <i data-lucide="map"></i>
+        </button>
+        <button id="home" title="3B görünüme dön">
+          <i data-lucide="box"></i>
+        </button>
+        <button id="fit" title="Çevreyi göster">
+          <i data-lucide="maximize"></i>
+        </button>
+        <hr />
+        <button id="settings" title="Saha ve ölçek ayarları">
+          <i data-lucide="settings-2"></i>
+        </button>
+      </nav>
+      <button
+        class="card"
+        id="traffic"
+        title="Temsili araç trafiğini durdur"
+      ></button>
+      <div id="view" class="card">
+        <button id="plus" title="Yaklaş"><i data-lucide="plus"></i></button>
+        <hr />
+        <button id="minus" title="Uzaklaş"><i data-lucide="minus"></i></button>
+      </div>
+      <aside class="card">
+        <div class="row heading">
+          <em><i data-lucide="package-plus"></i></em>
+          <h2>Konteyner ekle</h2>
+          <button id="collapse" title="Paneli aç veya kapat">
+            <i data-lucide="chevron-up"></i>
+          </button>
+        </div>
+        <div id="body">
+          <div class="illustration">
+            <svg viewBox="0 0 280 106" id="art"></svg>
+          </div>
+          <div id="options">
+            <label>Konteyner tipi</label>
+            <div class="tabs" id="types">
+              <button>20' DC</button><button class="active">40' DC</button
+              ><button>40' HC</button><button>Özel</button>
+            </div>
+            <div class="dims">
+              <label
+                >Uzunluk<input
+                  id="len"
+                  type="number"
+                  value="12.192"
+                  step=".001" /></label
+              ><label
+                >Genişlik<input
+                  id="wid"
+                  type="number"
+                  value="2.438"
+                  step=".001" /></label
+              ><label
+                >Yükseklik<input
+                  id="hei"
+                  type="number"
+                  value="2.591"
+                  step=".001"
+              /></label>
+            </div>
+            <div class="row">
+              <label>Yön</label>
+              <div class="tabs" id="rotation">
+                <button class="active">
+                  <i data-lucide="rectangle-horizontal"></i>0°</button
+                ><button><i data-lucide="rectangle-vertical"></i>90°</button>
+              </div>
+            </div>
+            <label>Renk</label>
+            <div id="colors"></div>
+          </div>
+          <div id="selected"></div>
+          <hr />
+          <div class="row">
+            <label for="gap">Ara boşluk</label>
+            <div class="step">
+              <button id="less">−</button
+              ><input type="number" step=".1" id="gap" value="0.5" /><span
+                >m</span
+              ><button id="more">+</button>
+            </div>
+          </div>
+          <div class="row snap">
+            <i data-lucide="magnet"></i>Otomatik hizalama<button
+              id="snap"
+              class="enabled"
+              role="switch"
+              aria-checked="true"
+              title="Izgaraya hizala"
+            ></button>
+          </div>
+          <button class="primary full" id="place"></button>
+        </div>
+      </aside>
+      <div id="hint" class="card"></div>
+      <footer>
+        <div id="north">
+          <b>N</b
+          ><svg width="22" height="24" viewBox="0 0 22 24">
+            <path fill="#255bfa" d="M11 0 2 23l9-5Z" />
+            <path fill="#142c62" d="M11 0 20 23l-9-5Z" />
+          </svg>
+        </div>
+        <div id="scale"></div>
+        <button id="estimate">Harita ölçümü</button>
+      </footer>
+      <div id="marquee" hidden></div>
+      <div id="legend" hidden></div>
+      <div id="notice"></div>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>Saha ve plan ayarları</h2>
+        <button id="close">✕</button>
+      </div>
+      <p id="plan"></p>
+      <div class="actions">
+        <button id="empty">Boş plan oluştur</button
+        ><button id="sample">Örneği yükle</button
+        ><button id="import">Planı içe aktar</button>
+      </div>
+      <input type="file" id="file" hidden accept=".json" />
+      <hr />
+      <h3>Ölçek kalibrasyonu</h3>
+      <p>
+        Son ölçümde çevre 1.057,48 m. Köşe yönleri ve taralı iç sınır görüntüden
+        çıkarıldı. İlk cetveldeki 55,82 m referansını değiştirmek için
+        doğrulanmış uzunluğu girin. Ölçek tüm sahaya uygulanır. Konteyner
+        ölçüleri sabit kalır.
+      </p>
+      <div class="row">
+        <input type="number" id="distance" step=".01" /><button
+          class="primary"
+          id="calibrate"
+        >
+          Ölçeği uygula
+        </button>
+      </div>
+      <p>
+        Bu bir ön planlama aracıdır. Sınırlar, zemin, yaklaşık işaretlenen
+        aydınlatma direkleri, diğer engeller ve güvenli istif yüksekliği sahada
+        doğrulanmalıdır. Plan bu tarayıcıda saklanır.
+      </p>
+      <small
+        >Konum kontrolü ·
+        <a href="https://www.openstreetmap.org/copyright" target="_blank"
+          >© OpenStreetMap katkıcıları</a
+        >
+        · Esri World Imagery</small
+      >
+    </dialog>
+  </body>
+</html>
