@@ -1,0 +1,122 @@
+#filmDialog {
+  width: min(1320px, 98vw);
+  max-width: none;
+  max-height: 98dvh;
+  padding: 0;
+  overflow: auto;
+  background: #f1f5fa;
+  color: #142e48;
+  border: 0;
+  border-radius: 18px;
+}
+#filmDialog::backdrop {
+  background: #061633bb;
+}
+#filmDialog header,
+.filmControls,
+#filmChapters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#filmDialog header {
+  height: auto;
+  min-height: 58px;
+  padding: 10px 18px;
+  flex-wrap: wrap;
+  box-shadow: none;
+}
+#filmDialog b {
+  margin-right: 10px;
+  font-size: 17px;
+}
+#filmName {
+  flex: 1;
+  font-size: 12px;
+  color: #54657f;
+  white-space: nowrap;
+  max-width: 350px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#filmDialog button,
+#filmDialog select {
+  font:
+    600 13px 'Inter Variable',
+    sans-serif;
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+#filmDialog button:not(.primary, .on),
+#filmDialog select {
+  background: #eaf0f9;
+  color: #1c4679;
+}
+#filmDialog button:not(:disabled):hover {
+  background: #184fc3;
+  color: white;
+}
+#filmDialog #filmScreen {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(98dvh - 208px);
+  min-height: 220px;
+  object-fit: contain;
+  background: #dfe8ef;
+  cursor: default;
+}
+#filmDialog section {
+  padding: 12px 18px;
+  background: white;
+}
+#filmChapters {
+  overflow-x: auto;
+}
+#filmChapters button {
+  flex: 1;
+  white-space: nowrap;
+}
+.filmControls {
+  margin: 10px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#filmSeek {
+  flex: 1;
+  min-width: 40px;
+  accent-color: #2359ea;
+  cursor: pointer;
+}
+#filmDialog #filmPlay {
+  min-width: 94px;
+}
+#filmStatus {
+  margin: 0;
+  font-size: 12px;
+  color: #54657f;
+}
+@media (max-width: 1450px) {
+  header #tools span {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  #filmDialog header,
+  #filmDialog section {
+    padding: 6px;
+  }
+  #filmName {
+    display: none;
+  }
+  #filmDialog button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  #tools {
+    overflow-x: auto;
+    min-width: 60px;
+  }
+}
