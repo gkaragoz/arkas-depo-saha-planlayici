@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-B2JubVa-.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BHSYmUHy.css">
+    <script type="module" crossorigin src="./assets/index-IcnmNeWV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BqHz1bwA.css">
   </head>
   <body>
     <header>
@@ -31,6 +31,12 @@
         </button>
         <button id="panels" title="Elektrik panoları">
           <i data-lucide="zap"></i><span>Panolar</span>
+        </button>
+        <button id="offices" title="Konteyner ofis">
+          <i data-lucide="building-2"></i><span>Ofis</span>
+        </button>
+        <button id="lanes" title="Yol çiz">
+          <i data-lucide="route"></i><span>Yol</span>
         </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
@@ -124,6 +130,15 @@
           </button>
         </div>
         <section id="postPanel" hidden>
+          <label id="roadRow" hidden
+            >Yol genişliği (m)<input
+              type="number"
+              id="roadWidth"
+              min=".5"
+              max="50"
+              step=".1"
+              value="6"
+          /></label>
           <select id="postList" aria-label="Direk seç"></select>
           <div id="postActions" hidden>
             <p id="postInfo"></p>

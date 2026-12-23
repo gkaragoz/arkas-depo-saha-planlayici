@@ -32,10 +32,32 @@ export const defaultPosts = [
 ]
 // Existing 4-tuples are lamps. Rectangular equipment adds type, width and
 // depth in metres. Only the centre follows the survey calibration.
-export function footprint([x, z, , , type, w, d], k) {
-  return { x: x * k, z: z * k, w: type ? w : 0.64 * k, d: type ? d : 0.64 * k }
+export function footprint([x, z, , , type, w, d, angle], k) {
+  return {
+    x: x * k,
+    z: z * k,
+    w: type ? w : 0.64 * k,
+    d: type ? d : 0.64 * k,
+    angle: type === 'road' ? angle : 0,
+  }
 }
 export function intersects(a, b) {
+  // Project a road and an axis-aligned obstacle onto both pairs of axes.
+  if (b.angle) return intersects(b, { ...a, angle: 0 })
+  if (a.angle) {
+    const c = Math.cos(a.angle),
+      s = Math.sin(a.angle),
+      C = Math.abs(c),
+      S = Math.abs(s)
+    const x = b.x - a.x,
+      z = b.z - a.z
+    return (
+      Math.abs(x) * 2 < b.w + C * a.w + S * a.d &&
+      Math.abs(z) * 2 < b.d + S * a.w + C * a.d &&
+      Math.abs(x * c + z * s) * 2 < a.w + C * b.w + S * b.d &&
+      Math.abs(z * c - x * s) * 2 < a.d + S * b.w + C * b.d
+    )
+  }
   return (
     Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1e-7 &&
     Math.abs(a.z - b.z) < (a.d + b.d) / 2 - 1e-7
@@ -43,9 +65,21 @@ export function intersects(a, b) {
 }
 export function poleIssue(item, posts, boxes, k) {
   const [x, z, h, id, type, w, d] = item
-  if (item.length === 7) {
+  if (type === 'road') {
     if (
-      !['small', 'large'].includes(type) ||
+      item.length !== 8 ||
+      h !== 0.12 ||
+      !Number.isFinite(item[7]) ||
+      ![w, d].every(Number.isFinite) ||
+      d < 0.5 ||
+      d > 50 ||
+      w < 0.5 ||
+      w > 600
+    )
+      return 'Yol en az 0,5 m uzunlukta, 0,5–50 m genişlikte olmalı'
+  } else if (item.length === 7) {
+    if (
+      !['small', 'large', 'office'].includes(type) ||
       ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
     )
       return 'Ölçüler 0,05–50 m arasında olmalı'
@@ -54,6 +88,26 @@ export function poleIssue(item, posts, boxes, k) {
     return 'Geçersiz nesne'
   const edge = !type && x >= 1 && x <= 150 && z >= -7 && z <= 0
   const rect = footprint(item, k)
+  if (type === 'road') {
+    const c = Math.cos(rect.angle),
+      s = Math.sin(rect.angle)
+    for (let i = 0; i <= Math.ceil(w); i++) {
+      const along = ((i / Math.ceil(w) - 0.5) * w) / k
+      for (const side of [-d / 2 / k, 0, d / 2 / k])
+        if (
+          !inside(x + c * along - s * side, z + s * along + c * side, outline)
+        )
+          return 'Yol saha sınırını aşıyor'
+    }
+    if (intersects(rect, { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k }))
+      return 'Giriş binası'
+    if (
+      posts.some((p) => p[4] !== 'road' && intersects(rect, footprint(p, k))) ||
+      boxes.some((b) => intersects(rect, b))
+    )
+      return 'Yol üzerinde engel var'
+    return ''
+  }
   const a = rect.w / (2 * k),
     b = rect.d / (2 * k)
   if (

@@ -1067,6 +1067,47 @@ aside.editing #art {
 #postAdd {
   height: 42px;
 }
+#roadRow:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#roadWidth {
+  width: 90px;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  padding: 9px;
+}
+.planning #tools :is(#lanes, #offices) {
+  display: none;
+}
+@media (max-width: 1400px) {
+  header #tools button {
+    padding: 0 8px;
+  }
+  header #tools {
+    margin-right: 0;
+  }
+}
+@media (max-width: 1300px) {
+  header #tools span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  header #project,
+  header .divider {
+    display: none;
+  }
+  header #tools button {
+    padding: 2px;
+    min-width: 26px;
+  }
+  header {
+    gap: 1px;
+    padding: 0 4px;
+  }
+}
 .planning #tools #panels {
   display: none;
 }

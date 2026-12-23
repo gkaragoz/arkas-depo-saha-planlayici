@@ -55,7 +55,16 @@ export function placement({
   }
   const obstacle = posts.find((item) => intersects(q, footprint(item, k)))
   if (obstacle)
-    return { q, reason: obstacle[4] ? 'Elektrik panosu' : 'Aydınlatma direği' }
+    return {
+      q,
+      reason:
+        {
+          office: 'Konteyner ofis',
+          road: 'Yol',
+          small: 'Elektrik panosu',
+          large: 'Elektrik panosu',
+        }[obstacle[4]] || 'Aydınlatma direği',
+    }
   if (!fits(q, yard(k), posts)) return { q, reason: 'Yerleşim sınırı dışında' }
   const collision = boxes.find((a) => !a.y && overlap(q, a, gap))
   if (collision)

@@ -2,7 +2,7 @@ import { traffic } from './traffic.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { regions } from './survey.js'
-import { outline, striped } from './layout.js'
+import { outline, striped, footprint, intersects } from './layout.js'
 export const renderer = new T.WebGLRenderer({
   antialias: true,
   preserveDrawingBuffer: true,
@@ -393,7 +393,73 @@ export function drawPosts(posts, selected, editing) {
   for (const post of posts) {
     const [x, z, h, id] = post
     const active = post === selected
-    if (post[4]) {
+    if (post[4] === 'road') {
+      const w = post[5] / land.scale.x,
+        d = post[6] / land.scale.x,
+        a = post[7],
+        c = Math.cos(a),
+        s = Math.sin(a)
+      box(x, 0.245, z, w, 0.05, d, active ? 0x375b99 : 0x59697f, -a)
+      for (const t of [-0.46, 0.46])
+        box(x - t * d * s, 0.3, z + t * d * c, w, 0.02, 0.09, 0xffffff, -a)
+      for (let i = 1; i < w; i += 4)
+        box(
+          x + (i - w / 2) * c,
+          0.3,
+          z + (i - w / 2) * s,
+          Math.min(2, (w - i) * 2),
+          0.025,
+          0.14,
+          0xffd555,
+          -a,
+        )
+    } else if (post[4] === 'office') {
+      const w = post[5] / land.scale.x,
+        d = post[6] / land.scale.x
+      const trim = active ? 0x175aff : 0x214577
+      box(x, 0.3 + h / 2, z, w, h, d, 0xf3f7ff)
+      for (const t of [0.05, 0.95])
+        box(x, 0.3 + h * t, z, w * 1.005, h * 0.1, d * 1.005, trim)
+      box(
+        x - 0.3 * w,
+        0.3 + h * 0.45,
+        z + d * 0.5,
+        0.17 * w,
+        0.73 * h,
+        0.015 * d,
+        trim,
+      )
+      for (const t of [0, 0.3]) {
+        box(
+          x + t * w,
+          0.3 + 0.55 * h,
+          z + d * 0.5,
+          w * 0.24,
+          h * 0.4,
+          d * 0.015,
+          trim,
+        )
+        box(
+          x + t * w,
+          0.3 + 0.55 * h,
+          z + d * 0.51,
+          w * 0.21,
+          h * 0.34,
+          d * 0.015,
+          0x79beee,
+        )
+      }
+      for (let i = 1; i < 11; i++)
+        box(
+          x + (i / 11 - 0.5) * w,
+          0.3 + h,
+          z,
+          w * 0.014,
+          h * 0.02,
+          d * 0.93,
+          0xb3c8df,
+        )
+    } else if (post[4]) {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x
       const trim = active ? 0x175aff : 0x374964
@@ -449,7 +515,9 @@ export function drawPosts(posts, selected, editing) {
     }
     if (editing) {
       const badge = document.createElement('span')
-      badge.textContent = post[4] ? '⚡' + id : id
+      badge.textContent =
+        ({ office: 'O', road: 'Y', small: '⚡', large: '⚡' }[post[4]] || '') +
+        id
       badge.className = 'lampBadge' + (active ? ' active' : '')
       canvas.parentElement.append(badge)
       badges.push(badge)
@@ -494,8 +562,12 @@ export function hitPost(e, editing) {
     return lampList.find(
       (p) =>
         p[4] &&
-        Math.abs(p[0] * land.scale.x - point.x) <= p[5] / 2 &&
-        Math.abs(p[1] * land.scale.x - point.z) <= p[6] / 2,
+        intersects(footprint(p, land.scale.x), {
+          x: point.x,
+          z: point.z,
+          w: 0,
+          d: 0,
+        }),
     )
 }
 const ghostLamp = new T.Group()
@@ -523,6 +595,7 @@ export function previewPost(post, k, ok) {
     if (post[4]) {
       ghostEquipment.position.set(x * k, 0.3 + h / 2, z * k)
       ghostEquipment.scale.set(post[5], h, post[6])
+      ghostEquipment.rotation.y = -(post[7] || 0)
     }
     ghostLamp.scale.set(k, h, k)
     ghostLamp.position.set(x * k, 0, z * k)

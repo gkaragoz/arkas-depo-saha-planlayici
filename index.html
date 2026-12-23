@@ -30,6 +30,12 @@
         <button id="panels" title="Elektrik panoları">
           <i data-lucide="zap"></i><span>Panolar</span>
         </button>
+        <button id="offices" title="Konteyner ofis">
+          <i data-lucide="building-2"></i><span>Ofis</span>
+        </button>
+        <button id="lanes" title="Yol çiz">
+          <i data-lucide="route"></i><span>Yol</span>
+        </button>
         <button id="story" title="Zaman çizelgesi">
           <i data-lucide="play"></i><span>Simülasyon</span>
         </button>
@@ -122,6 +128,15 @@
           </button>
         </div>
         <section id="postPanel" hidden>
+          <label id="roadRow" hidden
+            >Yol genişliği (m)<input
+              type="number"
+              id="roadWidth"
+              min=".5"
+              max="50"
+              step=".1"
+              value="6"
+          /></label>
           <select id="postList" aria-label="Direk seç"></select>
           <div id="postActions" hidden>
             <p id="postInfo"></p>

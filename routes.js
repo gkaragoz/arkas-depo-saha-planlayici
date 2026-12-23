@@ -50,7 +50,7 @@ export function network(o, fixed, k, posts = poles) {
   for (const [x, z] of boundary) obstacle(base, { x, z, w: 0, d: 0 })
   const obstacles = [
     ...fixed.filter((b) => !b.y),
-    ...posts.map((p) => footprint(p, k)),
+    ...posts.filter((p) => p[4] !== 'road').map((p) => footprint(p, k)),
     { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k },
     { x: 116 * k, z: 110 * k, w: 3 * k, d: 94 * k },
     { x: 29 * k, z: 1.3 * k, w: 49 * k, d: 2 * k },

@@ -10,6 +10,8 @@ import {
   createIcons,
   MapPin,
   Zap,
+  Building2,
+  Route,
   Lightbulb,
   ChevronDown,
   CloudCheck,
@@ -68,6 +70,8 @@ const icons = () =>
     icons: {
       MapPin,
       Zap,
+      Building2,
+      Route,
       Lightbulb,
       ChevronDown,
       CloudCheck,
@@ -117,7 +121,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 1
+const revision = 2
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -656,12 +660,21 @@ let tool = 'lights',
   panelType = 'small'
 tabs('panelTypes', 0)
 const sizes = ['eqW', 'eqD', 'eqH'].map(el)
+let roadStart = null
 const tools = {
+  offices: ['Ofis', 'Konteyner ofis', 'building-2'],
+  lanes: ['Yol', 'Yol çiz', 'route'],
   lights: ['Direk', 'Aydınlatma', 'lightbulb'],
   panels: ['Pano', 'Elektrik panoları', 'zap'],
 }
 function kind(p) {
-  return p[4] ? 'panels' : 'lights'
+  return p[4] === 'road'
+    ? 'lanes'
+    : p[4] === 'office'
+      ? 'offices'
+      : p[4]
+        ? 'panels'
+        : 'lights'
 }
 function nameOf(p) {
   return tools[kind(p)][0] + ' #' + p[3]
@@ -685,9 +698,14 @@ function openLights(chosen = null, action = '', target = tool) {
   reset()
   lighting = true
   post = chosen
+  const previous = tool
   tool = chosen ? kind(chosen) : target
+  roadStart = null
+  if (previous !== tool && tool === 'offices') setSizes('office', [6, 2.4, 2.6])
+  if (previous !== tool && tool === 'panels') setSizes('small', [0.8, 0.4, 1.2])
   postMode = action
-  if (post?.[4]) setSizes(post[4], [post[5], post[6], post[2]])
+  if (post?.[4] === 'road') el('roadWidth').value = post[6]
+  else if (post?.[4]) setSizes(post[4], [post[5], post[6], post[2]])
   $('aside').classList.toggle('closed', !!action && innerWidth <= 760)
   update()
 }
@@ -728,7 +746,10 @@ function renderLights() {
     el('postInfo').textContent =
       'X ' + fmt(post[0] * k) + ' m · Z ' + fmt(post[1] * k) + ' m'
   el('heightRow').hidden = tool !== 'lights' || postMode === 'move'
-  el('equipment').hidden = tool === 'lights' || postMode === 'move'
+  el('roadRow').hidden = tool !== 'lanes' || postMode === 'move'
+  el('panelTypes').hidden = tool !== 'panels'
+  el('equipment').hidden =
+    tool === 'lanes' || tool === 'lights' || postMode === 'move'
   el('eqResize').hidden = !post || !!postMode
   el('postAdd').innerHTML = postMode
     ? '<i data-lucide="x"></i>İptal · Esc'
@@ -741,6 +762,16 @@ function renderLights() {
   el('hint').textContent = postMode
     ? 'Konum seçin · Esc ile iptal'
     : label + ' seçin · Del ile silin · Ctrl+Z ile geri alın'
+  if (tool === 'lanes') {
+    el('postHelp').textContent =
+      'Genişliği girin. Başlangıca ve her dönüş noktasına tıklayın. Her parça ayrı kaydedilir. Esc ile bitirin.'
+    if (postMode === 'add') {
+      el('postAdd').textContent = 'Çizimi bitir'
+      el('hint').textContent = roadStart
+        ? 'Sonraki noktayı seçin · Esc ile bitir'
+        : 'Yolun başlangıcını seçin'
+    } else if (!postMode) el('postAdd').textContent = 'Yol çiz'
+  }
   v.canvas.style.cursor = postMode ? 'crosshair' : 'grab'
 }
 function savePost(next) {
@@ -773,6 +804,46 @@ function pointPost(e, place) {
   const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
   const x = Math.round(point.x * 1000) / 1000 / k,
     z = Math.round(point.z * 1000) / 1000 / k
+  if (tool === 'lanes' && !post) {
+    const width = el('roadWidth').valueAsNumber
+    if (!(width >= 0.5 && width <= 50))
+      return notice('Yol genişliği 0,5–50 m olmalı')
+    if (!roadStart) {
+      if (place) {
+        roadStart = [x, z]
+        el('hint').textContent = 'Sonraki noktayı seçin · Esc ile bitir'
+      }
+      v.previewPost([x, z, 0.12, id, 'road', 0.5, width, 0], k, true)
+      return
+    }
+    const [u, t] = roadStart
+    const length = Math.hypot(x - u, z - t) * k
+    const segment = [
+      (x + u) / 2,
+      (z + t) / 2,
+      0.12,
+      id,
+      'road',
+      length,
+      width,
+      Math.atan2(z - t, x - u),
+    ]
+    const reason = checkEquipment(segment)
+    if (place) {
+      if (reason) return notice(reason)
+      roadStart = [x, z]
+      v.previewPost()
+      commit(B, k, false, false, [...posts, segment])
+      return
+    }
+    v.previewPost(segment, k, !reason)
+    tip(
+      e,
+      reason || fmt(length) + ' m · ' + width + ' m genişlik',
+      reason ? 'invalid' : 'valid',
+    )
+    return
+  }
   const next = post ? [x, z, ...post.slice(2)] : equipment(x, z, id)
   const issue = checkEquipment(next)
   if (place) return issue ? notice(issue) : savePost(next)
@@ -800,7 +871,11 @@ click('eqResize', () => {
 })
 click('postAdd', () => {
   if (postMode) return openLights(post)
-  if (tool !== 'lights' && !sizeValues().every((n) => n >= 0.05 && n <= 50))
+  if (
+    tool !== 'lights' &&
+    tool !== 'lanes' &&
+    !sizeValues().every((n) => n >= 0.05 && n <= 50)
+  )
     return notice('Ölçüler 0,05–50 m arasında olmalı')
   openLights(null, 'add')
 })
