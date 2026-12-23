@@ -2,7 +2,7 @@
 
 **Cetvel** aracını sol menüden açın. Başlangıca ve ardından her köşeye tıklayın. Kenara yakalamayı geçici kapatmak için Alt tuşunu basılı tutun. **Bitir** veya Enter ile zinciri tamamlayın. **Yeni ölçü** ayrı bir zincir başlatır. **Devam** son uçtan uzatır. Her parça otomatik kaydedilir. Haritadaki değeri seçip Del ile veya listeden tek parçayı ya da zinciri silebilirsiniz. Ortadan silinen parça zinciri böler. **Gizle** yalnızca ekrandaki ölçüleri gizler. PDF ve JSON kayıtları ölçüleri içerir. Ölçüler zemindeki sabit noktalara aittir, nesneler taşındığında onları takip etmez.
 
-**Uydu** düğmesi projeye sağlanan Google Maps ekran görüntülerinin işaretsiz bölümlerinden boş saha referansını açar. Görüntü sabittir ve yaklaşık hizalıdır. Kaydırıcı görünürlüğü değiştirir. Altındaki **Objeler** düğmesiyle konteynerleri, saha donatılarını, çizilen yolları, ızgarayı ve temsili trafiği gizleyip gösterebilirsiniz. Ölçüler ve sınırlar görünür kalır. Düzenlemeye geçince objeler açılır. Görünüm tercihleri planı veya PDF'yi değiştirmez.
+**Uydu** düğmesi projeye sağlanan Google Maps ekran görüntülerinin işaretsiz bölümlerinden boş saha referansını açar. Görüntü sabittir ve yaklaşık hizalıdır. Kaydırıcı görünürlüğü değiştirir. Altındaki **Objeler** düğmesiyle konteynerleri, saha donatılarını, çizilen yolları, ızgarayı ve temsili trafiği gizleyip gösterebilirsiniz. Ölçüler ve sınırlar görünür kalır. Düzenlemeye geçince objeler açılır. **Uydu** açıksa PDF de referans görüntüsünü ve seçilen görünürlüğü kullanır. **Objeler** düğmesi yalnızca ekranı etkiler. PDF her zaman kayıtlı nesneleri içerir.
 
 Bir konteyneri veya grubu seçip **Etiket ekle** ya da **Seçimi etiketle** ile ad verin. Konteyner adı seçilen kata, istif adı aynı tabandaki tüm katlara uygulanır. Düzenlemek için adına tıklayın. Bir etiketi kaldırmak için alanı boşaltıp kaydedin. PDF’nin M paftaları yerleşim genişliğini, derinliğini, örnek net aralıkları ve görünür sınır paylarını gösterir. E cetveli özel adları, K cetveli komşu mesafelerini listeler.
 
@@ -11,6 +11,8 @@ Bir konteyneri veya grubu seçip **Etiket ekle** ya da **Seçimi etiketle** ile 
 **Sınır** modunda iki köşe arasındaki çizgiye gelin ve yeşil **+ Ekle** işaretine tıklayın. Seçili köşeyi sürükleyebilir, **Sil** veya **Del** ile kaldırabilirsiniz. En az üç köşe kalmalıdır. Ctrl+Z son değişikliği geri alır.
 
 **Sınır** aracında iç alanı veya dört etaptan birini seçip numaralı köşeleri sürükleyin. İç sınır mevcut konteynerleri dışarıda bırakamaz. Etaplar ayrı ölçümlerdir. Konteyner panelindeki **Tüm saha** listesinden bir etap seçerek ızgarayı o etapla sınırlayabilirsiniz. Zemin çizgileri konteyner ölçüsünü, yönü ve ara boşluğu izler.
+
+**Sahada ne var?** sayfasında numaraları sağdaki listeyle eşleştirin. Mesafeler nesnelerin zeminde kapladığı alanlar arasında ve dış saha sınırına en yakın noktadan ölçülür. Bir grup için en küçük değer verilir. 18'den fazla ayrı grup olduğunda özet, konteynerleri konuma ve diğer nesneleri türe göre gruplar. Ayrıntılar diğer sayfalarda korunur.
 
 **PDF indir** güncel planı A3 yatay vektörel paftalara ve metrik cetvellere dönüştürür. Genel plan ölçeği sahaya göre seçilir, detaylar 1:500 çizilir. %100 gerçek boyutta yazdırın ve kontrol çizgisinin 50 mm olduğunu doğrulayın. X ve Z yerel saha koordinatlarıdır. Konteyner yönü uzun eksene göre belirtilir, kapı tarafı kaydedilmez. Harita tabanlı çıktı ön planlama amaçlıdır.
 

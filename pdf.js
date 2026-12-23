@@ -1,3 +1,5 @@
+import { pdfGround } from './imagery.js'
+import { simpleSheets } from './simple-sheet.js'
 import { measurements } from './measure-sheet.js'
 import { jsPDF } from 'jspdf'
 import regular from '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf?url'
@@ -51,6 +53,9 @@ export async function downloadPlan(snapshot) {
     putOnlyUsedFonts: true,
     floatPrecision: 5,
   })
+  const ground = snapshot.satellite
+    ? await pdfGround(doc, m.k, snapshot.satellite)
+    : null
   const fonts = await Promise.all([font(regular), font(bold)])
   fonts.forEach((data, i) => {
     const style = i ? 'bold' : 'normal',
@@ -276,7 +281,8 @@ export async function downloadPlan(snapshot) {
     const interval = detail ? 20 : 50
     doc.saveGraphicsState()
     doc.rect(14, 38, 392, 204, null).clip().discardPath()
-    if (!dimensions && !detail) {
+    if (ground) ground(pos, dimensions ? 0.46 : 1)
+    if (!ground && !dimensions && !detail) {
       const context = (points, color, width, shift = 0) => {
         const p = points.map(([x, z]) => pos([x * m.k, (z + shift) * m.k]))
         for (let i = 1; i < p.length; i++)
@@ -291,9 +297,10 @@ export async function downloadPlan(snapshot) {
       text('Bağdat Yolu Cd.', ...pos([39 * m.k, 189 * m.k]), 9, muted, true)
       text('Demiryolu', ...pos([318 * m.k, 56 * m.k]), 9, muted, true)
     }
-    poly(m.boundaries[0].p.map(pos), navy, 0.5, '#f4f7fa')
+    if (!ground) poly(m.boundaries[0].p.map(pos), navy, 0.5, '#f4f7fa')
     for (const region of m.boundaries.slice(2))
-      poly(region.p.map(pos), region.color, 0.15, pale(region.color, 0.91))
+      if (!ground)
+        poly(region.p.map(pos), region.color, 0.15, pale(region.color, 0.91))
     for (
       let x = Math.ceil(minX / interval) * interval;
       x < maxX;
@@ -313,11 +320,13 @@ export async function downloadPlan(snapshot) {
       if (v > 45 && v < 239) text('Z ' + z, 15, v - 1, 7, muted)
     }
     if (!dimensions) {
-      for (const b of m.cells)
-        if (visible(b))
-          poly(corners(b).map(pos), '#c2cedb', detail ? 0.12 : 0.07)
+      if (!ground)
+        for (const b of m.cells)
+          if (visible(b))
+            poly(corners(b).map(pos), '#c2cedb', detail ? 0.12 : 0.07)
     }
     for (const [i, region] of m.boundaries.entries()) {
+      if (ground) poly(region.p.map(pos), white, i < 2 ? 1.2 : 0.65)
       if (i >= 2) doc.setLineDashPattern([2, 1], 0)
       poly(
         region.p.map(pos),
@@ -482,10 +491,102 @@ export async function downloadPlan(snapshot) {
           [[0, 0], ...offsets],
         )
       }
+      const named = new Set()
+      for (const b of m.stacks.filter(visible)) {
+        const [x, y] = pos([b.x, b.z])
+        for (const name of [
+          b.stackLabel,
+          ...b.items.map((a) => a.label),
+        ].filter(Boolean)) {
+          if (named.has(name)) continue
+          if (
+            label(name, x, y, navy, 9, [
+              [0, -7],
+              [0, 7],
+              [0, -14],
+              [0, 14],
+              [16, -10],
+              [-16, 10],
+              ...offsets,
+            ])
+          )
+            named.add(name)
+        }
+      }
+      if (ground && !detail) {
+        const spans = new Set(),
+          lookup = new Map(m.stacks.map((b) => [b.key, b]))
+        for (const b of m.stacks) {
+          if (spans.size >= 10) break
+          const near = clearances(b, m.stacks)
+          for (const i of [1, 3]) {
+            const gap = near[i]
+            if (!gap || gap.distance < 0.001 || gap.distance > 40) continue
+            const s = n(gap.distance) + ' m'
+            if (spans.has(s)) continue
+            const a = lookup.get(gap.key),
+              horizontal = i === 1
+            const mid = (axis, dim) =>
+              (Math.max(b[axis] - b[dim] / 2, a[axis] - a[dim] / 2) +
+                Math.min(b[axis] + b[dim] / 2, a[axis] + a[dim] / 2)) /
+              2
+            const [x, y] = pos([
+              horizontal ? b.x + b.w / 2 : mid('x', 'w'),
+              horizontal ? mid('z', 'd') : b.z + b.d / 2,
+            ])
+            const u = x + (horizontal ? gap.distance * r : 0),
+              v = y + (horizontal ? 0 : gap.distance * r)
+            const orange = '#9a410a'
+            if (
+              !label(
+                s,
+                (x + u) / 2,
+                (y + v) / 2,
+                orange,
+                8,
+                horizontal
+                  ? [
+                      [0, -7],
+                      [0, 7],
+                    ]
+                  : [
+                      [10, 0],
+                      [-10, 0],
+                    ],
+              )
+            )
+              continue
+            spans.add(s)
+            line(x, y, u, v, white, 1)
+            line(x, y, u, v, orange, 0.35)
+            for (const [px, py] of [
+              [x, y],
+              [u, v],
+            ])
+              line(
+                px - (horizontal ? 0 : 1),
+                py - (horizontal ? 1 : 0),
+                px + (horizontal ? 0 : 1),
+                py + (horizontal ? 1 : 0),
+                orange,
+                0.4,
+              )
+          }
+        }
+      }
       for (const a of visibleObjects.reverse()) {
         const [x, y] = pos([a.x, a.z])
         if (x >= 14 && x <= 406 && y >= 38 && y <= 242)
-          label(a.key, x, y, navy, detail ? 8 : 6.5, offsets)
+          label(
+            ground && a.type === 'road'
+              ? a.key + ' · ' + n(a.d, 2) + ' m yol'
+              : a.key,
+            x,
+            y,
+            navy,
+            detail ? 8 : 6.5,
+            offsets,
+          )
       }
     }
     if (dimensions) {
@@ -504,10 +605,24 @@ export async function downloadPlan(snapshot) {
       }
     }
     doc.restoreGraphicsState()
+    if (ground) {
+      rect(14, 237, 73, 5, white)
+      text(
+        'Google Maps   /   Boş saha referansı · yaklaşık hizalama',
+        16,
+        240.5,
+        7,
+        navy,
+      )
+    }
     rect(14, 38, 392, 204, null, hair, 0.18)
   }
 
-  header('V-01', 'Vaziyet planı', m.site.scale)
+  header(
+    'V-01',
+    ground ? 'Uydu üzerinde yerleşim' : 'Vaziyet planı',
+    m.site.scale,
+  )
   legend()
   map(m.site)
   footer(m.site.scale, 'YERLEŞİM', [
@@ -532,6 +647,7 @@ export async function downloadPlan(snapshot) {
       : 'Izgara gösterilmedi',
     'Detaylar D serisinde, ölçüler cetvellerde yer alır.',
   ])
+  simpleSheets(m, { doc, header, text, line, poly, rect, ground })
   header(
     'V-02',
     'Sınırlar ve ölçülendirme',
@@ -545,7 +661,7 @@ export async function downloadPlan(snapshot) {
     'Etaplar bağımsız ölçülmüştür.',
     'Alan toplamları brüt sahadan farklı olabilir.',
   ])
-  measurements(m, { doc, header, footer, text, line, poly, rect, pale })
+  measurements(m, { doc, header, footer, text, line, poly, rect, pale, ground })
   for (const tile of m.tiles) {
     header(tile.ref, 'Yerleşim detayı', 500)
     legend()

@@ -20,7 +20,7 @@ function spans(boxes, axis, size) {
 }
 export function measurements(
   m,
-  { doc, header, footer, text, line, poly, rect, pale },
+  { doc, header, footer, text, line, poly, rect, pale, ground },
 ) {
   const byKey = new Map(m.stacks.map((b) => [b.key, b]))
   for (const tile of m.tiles) {
@@ -173,6 +173,7 @@ export function measurements(
           '   /   Dış ölçüler bu paftadaki taban izdüşümleridir. Turuncu ölçüler net boşluğu gösterir. Her aralık için K cetveline, özel adlar için etiket cetveline bakın.',
       )
       doc.saveGraphicsState().rect(49, 44, 258, 162, null).clip().discardPath()
+      ground?.(at, 0.38)
       for (const r of roads) poly(corners(r).map(at), '#9aaabb', 0.2, '#e5ebf1')
       poly(m.boundaries[1].p.map(at), blue, 0.32)
       for (const b of boxes) {
@@ -185,6 +186,9 @@ export function measurements(
           text(b.key, x, z + 0.85, 7, ink, true, 'center', w - 1)
       }
       doc.restoreGraphicsState()
+      if (ground) {
+        text('Google Maps   /   Boş saha referansı', 51, 48, 7, ink)
+      }
       function chain(intervals, vertical) {
         const pos = vertical ? Z : X
         const min = intervals[0][0],

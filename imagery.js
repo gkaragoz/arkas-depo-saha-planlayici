@@ -8,7 +8,7 @@ const c = 1 / (0.318 * (1 + 0.08 ** 2)),
   s = 0.08 * c,
   u = 1329 / 2 - (63 + 27),
   v = 897 / 2 - (67 + 34)
-async function aerial() {
+async function mosaicImage() {
   const mosaic = document.createElement('canvas')
   mosaic.width = 1329
   mosaic.height = 897
@@ -24,6 +24,46 @@ async function aerial() {
   )
   ctx.drawImage(left, 23, 75, 650, 897, 0, 0, 650, 897)
   ctx.drawImage(right, 650, 0, 679, 897, 650, 0, 679, 897)
+  return mosaic
+}
+let source
+function reference() {
+  return (source ??= mosaicImage().catch((error) => {
+    source = null
+    throw error
+  }))
+}
+// Align the same pixels used by the 3D plane with the local X and Z axes.
+// Rasterize the base once so jsPDF can reuse it at each sheet's scale.
+export async function pdfGround(doc, k, opacity) {
+  const photo = await reference()
+  const canvas = document.createElement('canvas')
+  const left = -60,
+    top = -70,
+    width = 465,
+    height = 345,
+    px = 4
+  canvas.width = width * px
+  canvas.height = height * px
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#f4f7fa'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  const factor = px / (c * c + s * s)
+  ctx.translate(-left * px, -top * px)
+  ctx.transform(c * factor, -s * factor, s * factor, c * factor, 0, 0)
+  ctx.drawImage(photo, u - photo.width / 2, v - photo.height / 2)
+  const jpg = canvas.toDataURL('image/jpeg', 0.94)
+  return (pos, fade = 1) => {
+    const [x, y] = pos([left * k, top * k]),
+      [x2, y2] = pos([(left + width) * k, (top + height) * k])
+    doc.saveGraphicsState()
+    doc.setGState(new doc.GState({ opacity: opacity * fade }))
+    doc.addImage(jpg, 'JPEG', x, y, x2 - x, y2 - y, 'yard-reference')
+    doc.restoreGraphicsState()
+  }
+}
+async function aerial() {
+  const mosaic = await reference()
   const map = new T.CanvasTexture(mosaic)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

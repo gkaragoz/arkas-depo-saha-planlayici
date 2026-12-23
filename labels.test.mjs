@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -59,6 +60,11 @@ try {
   assert.deepEqual(await read(), saved)
   await p.fill('#satOpacity', '44')
   assert.equal(await p.textContent('#satState'), '%44')
+  const [aerial] = await Promise.all([
+    p.waitForEvent('download', { timeout: 30000 }),
+    click('pdf'),
+  ])
+  assert.ok((await readFile(await aerial.path())).includes('/DCTDecode'))
   await click('satellite')
   assert.equal(await p.isVisible('#satOptions'), false)
   assert.deepEqual(await read(), saved)
@@ -67,6 +73,7 @@ try {
     click('pdf'),
   ])
   assert.equal(await d.failure(), null)
+  assert.ok(!(await readFile(await d.path())).includes('/DCTDecode'))
   assert.deepEqual(errors, [])
   console.log('Labels, stack transfer, reload, imagery and PDF passed')
 } finally {

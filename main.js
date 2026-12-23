@@ -1538,6 +1538,10 @@ click('pdf', async () => {
   // Use only committed objects, even while a placement preview is visible.
   const plan = structuredClone({
     ...state(),
+    satellite:
+      el('satellite').getAttribute('aria-pressed') === 'true'
+        ? Number(el('satOpacity').value) / 100
+        : 0,
     grid: { ...box(), gap: gap(), stage: Number(el('zoneLimit').value) },
   })
   button.disabled = true

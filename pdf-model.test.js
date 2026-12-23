@@ -84,3 +84,80 @@ test('Roads can run under equipment in either drawing order, solids still collid
     ),
   )
 })
+
+import { spacingGroups } from './simple-sheet.js'
+test('Summary reports shortest edge gaps, diagonal clearances and on-road equipment', () => {
+  const model = {
+    k: 1,
+    boundaries: [
+      {
+        p: [
+          [0, 0],
+          [100, 0],
+          [100, 100],
+          [0, 100],
+        ],
+      },
+    ],
+    stacks: [],
+    equipment: [
+      { type: 'large', name: 'Pano', key: 'P1', x: 3, z: 4, w: 2, d: 2 },
+      { type: 'office', name: 'Ofis', key: 'O1', x: 8, z: 10, w: 2, d: 2 },
+      {
+        type: 'road',
+        name: 'Yol',
+        key: 'Y1',
+        x: 50,
+        z: 50,
+        w: 15,
+        d: 8,
+        angle: Math.PI / 4,
+      },
+      {
+        type: 'bridge',
+        name: 'Kantar',
+        key: 'T1',
+        x: 50,
+        z: 50,
+        w: 12,
+        d: 3,
+        angle: Math.PI / 4,
+      },
+    ],
+  }
+  const g = spacingGroups(model)
+  assert.equal(g[0].edge, 2)
+  assert.equal(g[0].gap, 5)
+  assert.equal(g[1].neighbor, 1)
+  assert.equal(g[3].road, 3)
+  assert.equal(g[3].gap, 0)
+  assert.ok(Math.abs(g[2].edge - (50 - 11.5 / Math.sqrt(2))) < 1e-6)
+})
+test('Large layouts stay on one overview and preserve stack counts', () => {
+  const stacks = Array.from({ length: 100 }, (_, i) => ({
+    key: 'K' + i,
+    x: 5 + (i % 10) * 5,
+    z: 5 + Math.floor(i / 10) * 5,
+    w: 3,
+    d: 2,
+    items: [{}, {}],
+  }))
+  const groups = spacingGroups({
+    k: 1,
+    stacks,
+    equipment: [],
+    boundaries: [
+      {
+        p: [
+          [0, 0],
+          [100, 0],
+          [100, 100],
+          [0, 100],
+        ],
+      },
+    ],
+  })
+  assert.ok(groups.length <= 18)
+  assert.equal(groups[0].inside, 2)
+  assert.equal(groups[0].items.length, 100)
+})
