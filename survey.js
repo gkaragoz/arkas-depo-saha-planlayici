@@ -1,3 +1,23 @@
+// Symbolic context shared by the viewport and printed site plan.
+export const approach = [
+  [-600, 186],
+  [-339, 181],
+  [-165, 180],
+  [118, 181],
+  [186, 181],
+  [377, 221],
+  [394, 211],
+  [402, 183],
+]
+export const rail = [
+  [-566, -496],
+  [-266, -322],
+  [-38, -190],
+  [321, 80],
+  [424, 167],
+  [565, 303],
+  [780, 540],
+]
 // Latest complete outline, in screenshot pixels. Local X follows the painted bays.
 const pixels = [
   [63, 67],

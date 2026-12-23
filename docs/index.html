@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-CtEcmxM3.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bge32dvj.css">
+    <script type="module" crossorigin src="./assets/index-CPBTSU3J.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Ci0ZbCP-.css">
   </head>
   <body>
     <header>
@@ -35,6 +35,9 @@
         <button id="offices" title="Konteyner ofis">
           <i data-lucide="building-2"></i><span>Ofis</span>
         </button>
+        <button id="bridges" title="Araç kantarı">
+          <i data-lucide="weight"></i><span>Kantar</span>
+        </button>
         <button id="lanes" title="Yol çiz">
           <i data-lucide="route"></i><span>Yol</span>
         </button>
@@ -60,8 +63,20 @@
       >
         <i data-lucide="trash-2"></i><span>Tümünü sil</span>
       </button>
-      <button class="primary" id="export">
-        <i data-lucide="download"></i><span>Dışa aktar</span>
+      <button
+        id="export"
+        title="Düzenlenebilir planı indir (JSON)"
+        aria-label="JSON indir"
+      >
+        <i data-lucide="download"></i><span>JSON</span>
+      </button>
+      <button
+        id="pdf"
+        class="primary"
+        title="Ölçekli kroki ve ölçü tablolarını indir (A3)"
+        aria-label="PDF indir"
+      >
+        <i data-lucide="file-down"></i><span>PDF indir</span>
       </button>
     </header>
     <main>
@@ -178,6 +193,19 @@
             </select></label
           >
           <div id="equipment" hidden>
+            <div id="bridgeOptions" hidden>
+              <label
+                >Yön (°)<input
+                  id="bridgeAngle"
+                  type="number"
+                  value="0"
+                  step="any"
+              /></label>
+              <label
+                ><input id="alignRoad" type="checkbox" checked />Yola
+                hizala</label
+              >
+            </div>
             <div class="tabs" id="panelTypes">
               <button>Küçük</button><button>Büyük</button>
             </div>

@@ -1,7 +1,7 @@
 import { traffic } from './traffic.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { regions } from './survey.js'
+import { regions, approach, rail } from './survey.js'
 import {
   outline,
   gridCells,
@@ -403,19 +403,7 @@ function positionVertices() {
   }
 }
 // Control points from the wide 2199.57 m ruler view
-road(
-  [
-    [-600, 186],
-    [-339, 181],
-    [-165, 180],
-    [118, 181],
-    [186, 181],
-    [377, 221],
-    [394, 211],
-    [402, 183],
-  ],
-  10,
-)
+road(approach, 10)
 road(
   [
     [-165, -35],
@@ -473,15 +461,6 @@ slab(
   0xb5daca,
   0.018,
 )
-const rail = [
-  [-566, -496],
-  [-266, -322],
-  [-38, -190],
-  [321, 80],
-  [424, 167],
-  [565, 303],
-  [780, 540],
-]
 path(rail, 31, 0xa0abc0, 0.07)
 for (let n = -2; n <= 2; n++) {
   const pts = rail.map(([x, z]) => [x, z + n * 6])
@@ -568,6 +547,40 @@ export function drawPosts(posts, selected, editing) {
           0xffd555,
           -a,
         )
+    } else if (post[4] === 'bridge') {
+      const w = post[5] / land.scale.x,
+        d = post[6] / land.scale.x,
+        a = post[7],
+        c = Math.cos(a),
+        s = Math.sin(a)
+      const deck = (u, v, y, L, W, H, color) =>
+        box(x + u * c - v * s, 0.32 + y, z + u * s + v * c, L, H, W, color, -a)
+      deck(0, 0, h * 0.44, w, d, h * 0.88, active ? 0x3476ff : 0x314458)
+      deck(
+        0,
+        0,
+        h * 0.93,
+        w * 0.96,
+        d * 0.84,
+        h * 0.14,
+        active ? 0x81adff : 0x8798ac,
+      )
+      for (const side of [-1, 1]) {
+        deck(0, d * 0.45 * side, h * 0.94, w, d * 0.095, h * 0.12, 0xffbf25)
+        deck(0, d * 0.27 * side, h, w * 0.94, d * 0.15, 0.01, 0x47586e)
+        for (let j = 0; j < 12; j++)
+          deck(
+            ((j - 5.5) * w) / 12,
+            d * 0.45 * side,
+            h * 1.01,
+            w / 25,
+            d * 0.095,
+            0.015,
+            0x22354c,
+          )
+      }
+      for (let i = -2; i <= 2; i++)
+        deck((w * i) / 6, 0, h * 1.01, w * 0.004, d * 0.8, 0.014, 0x30405c)
     } else if (post[4] === 'office') {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x
@@ -671,8 +684,9 @@ export function drawPosts(posts, selected, editing) {
     if (editing) {
       const badge = document.createElement('span')
       badge.textContent =
-        ({ office: 'O', road: 'Y', small: '⚡', large: '⚡' }[post[4]] || '') +
-        id
+        ({ bridge: 'T', office: 'O', road: 'Y', small: '⚡', large: '⚡' }[
+          post[4]
+        ] || '') + id
       badge.className = 'lampBadge' + (active ? ' active' : '')
       canvas.parentElement.append(badge)
       badges.push(badge)
@@ -688,11 +702,12 @@ function lampPoint([x, z, h], base = false) {
     z * land.scale.x,
   ).project(cam)
 }
-export function hitPost(e, editing) {
+export function hitPost(e, editing, preferRoad = false) {
   const r = canvas.getBoundingClientRect()
   let nearest,
     limit = editing ? 12 : 5
   for (const post of lampList) {
+    if ((post[4] === 'road') !== preferRoad) continue
     const a = lampPoint(post),
       b = lampPoint(post, true)
     if (Math.abs(a.z) > 1) continue
@@ -713,8 +728,8 @@ export function hitPost(e, editing) {
   }
   if (nearest) return nearest
   const point = floorPoint(e)
-  if (point)
-    return lampList.find(
+  if (point) {
+    const hits = lampList.filter(
       (p) =>
         p[4] &&
         intersects(footprint(p, land.scale.x), {
@@ -724,6 +739,8 @@ export function hitPost(e, editing) {
           d: 0,
         }),
     )
+    return hits.find((p) => (p[4] === 'road') === preferRoad) ?? hits[0]
+  }
 }
 const ghostLamp = new T.Group()
 const tint = new T.MeshBasicMaterial({ transparent: true, opacity: 0.82 })

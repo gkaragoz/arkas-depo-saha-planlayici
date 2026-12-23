@@ -19,6 +19,8 @@ import {
   Undo2,
   Redo2,
   Download,
+  FileDown,
+  Weight,
   Container,
   Scan,
   ChartPie,
@@ -66,6 +68,8 @@ import {
   validPosts,
   striped,
   validBounds,
+  footprint,
+  intersects,
   useBounds,
 } from './layout.js'
 import { metrics, regions, stageNames } from './survey.js'
@@ -83,6 +87,8 @@ const icons = () =>
       Undo2,
       Redo2,
       Download,
+      FileDown,
+      Weight,
       Container,
       Scan,
       ChartPie,
@@ -126,7 +132,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 4
+const revision = 5
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -933,12 +939,14 @@ tabs('panelTypes', 0)
 const sizes = ['eqW', 'eqD', 'eqH'].map(el)
 let roadStart = null
 const tools = {
+  bridges: ['Kantar', 'Araç kantarı', 'weight'],
   offices: ['Ofis', 'Konteyner ofis', 'building-2'],
   lanes: ['Yol', 'Yol çiz', 'route'],
   lights: ['Direk', 'Aydınlatma', 'lightbulb'],
   panels: ['Pano', 'Elektrik panoları', 'zap'],
 }
 function kind(p) {
+  if (p[4] === 'bridge') return 'bridges'
   return p[4] === 'road'
     ? 'lanes'
     : p[4] === 'office'
@@ -972,6 +980,9 @@ function openLights(chosen = null, action = '', target = tool) {
   const previous = tool
   tool = chosen ? kind(chosen) : target
   roadStart = null
+  if (previous !== tool && tool === 'bridges') setSizes('bridge', [18, 3, 0.35])
+  if (post?.[4] === 'bridge')
+    el('bridgeAngle').value = +((post[7] * 180) / Math.PI).toFixed(5)
   if (previous !== tool && tool === 'offices') setSizes('office', [6, 2.4, 2.6])
   if (previous !== tool && tool === 'panels') setSizes('small', [0.8, 0.4, 1.2])
   postMode = action
@@ -1018,6 +1029,11 @@ function renderLights() {
       'X ' + fmt(post[0] * k) + ' m · Z ' + fmt(post[1] * k) + ' m'
   el('heightRow').hidden = tool !== 'lights' || postMode === 'move'
   el('roadRow').hidden = tool !== 'lanes' || postMode === 'move'
+  el('bridgeOptions').hidden = tool !== 'bridges'
+  el('eqW').parentElement.firstChild.textContent =
+    tool === 'bridges' ? 'Boy (m)' : 'En (m)'
+  el('eqD').parentElement.firstChild.textContent =
+    tool === 'bridges' ? 'En (m)' : 'Derinlik (m)'
   el('panelTypes').hidden = tool !== 'panels'
   el('equipment').hidden =
     tool === 'lanes' || tool === 'lights' || postMode === 'move'
@@ -1033,6 +1049,9 @@ function renderLights() {
   el('hint').textContent = postMode
     ? 'Konum seçin · Esc ile iptal'
     : label + ' seçin · Del ile silin · Ctrl+Z ile geri alın'
+  if (tool === 'bridges')
+    el('postHelp').textContent =
+      'Uzunluk, genişlik ve yükseklik metre cinsindendir. Yola hizala açıkken kantar yolun açısını alır.'
   if (tool === 'lanes') {
     el('postHelp').textContent =
       'Genişliği girin. Başlangıca ve her dönüş noktasına tıklayın. Her parça ayrı kaydedilir. Esc ile bitirin.'
@@ -1059,8 +1078,26 @@ function savePost(next) {
 function equipment(x, z, id) {
   if (tool === 'lights') return [x, z, Number(el('postHeight').value), id]
   const [w, d, h] = sizeValues()
+  if (tool === 'bridges')
+    return [x, z, h, id, 'bridge', w, d, bridgeAngle(x, z)]
   return [x, z, h, id, panelType, w, d]
 }
+function bridgeAngle(
+  x,
+  z,
+  angle = (el('bridgeAngle').valueAsNumber * Math.PI) / 180,
+) {
+  if (el('alignRoad').checked) {
+    const road = posts.find(
+      (a) =>
+        a[4] === 'road' &&
+        intersects(footprint(a, k), { x: x * k, z: z * k, w: 0, d: 0 }),
+    )
+    if (road) return road[7]
+  }
+  return angle
+}
+el('bridgeAngle').oninput = () => (el('alignRoad').checked = false)
 function checkEquipment(next) {
   return poleIssue(
     next,
@@ -1116,6 +1153,7 @@ function pointPost(e, place) {
     return
   }
   const next = post ? [x, z, ...post.slice(2)] : equipment(x, z, id)
+  if (post?.[4] === 'bridge') next[7] = bridgeAngle(x, z, post[7])
   const issue = checkEquipment(next)
   if (place) return issue ? notice(issue) : savePost(next)
   v.previewPost(
@@ -1127,7 +1165,14 @@ function pointPost(e, place) {
   )
   tip(
     e,
-    issue || fmt(point.x, 3) + ' m · ' + fmt(point.z, 3) + ' m',
+    issue ||
+      fmt(point.x, 3) +
+        ' m · ' +
+        fmt(point.z, 3) +
+        ' m' +
+        (tool === 'bridges'
+          ? ' · ' + fmt((next[7] * 180) / Math.PI) + '°'
+          : ''),
     issue ? 'invalid' : 'valid',
   )
 }
@@ -1364,6 +1409,31 @@ click('calibrate', () => {
   commit([], scale)
   dialog.close()
   v.home(k)
+})
+click('pdf', async () => {
+  const button = el('pdf')
+  if (button.disabled) return
+  // Use only committed objects, even while a placement preview is visible.
+  const plan = structuredClone({
+    ...state(),
+    grid: { ...box(), gap: gap(), stage: Number(el('zoneLimit').value) },
+  })
+  button.disabled = true
+  button.setAttribute('aria-busy', 'true')
+  button.querySelector('span').textContent = 'Hazırlanıyor'
+  notice('A3 kroki ve ölçü tabloları hazırlanıyor…')
+  try {
+    const { downloadPlan } = await import('./pdf.js')
+    const pages = await downloadPlan(plan)
+    notice(pages + ' sayfalık PDF hazır · A3 kağıda %100 ölçekte yazdırın.')
+  } catch (error) {
+    console.error(error)
+    notice('PDF oluşturulamadı. Bağlantınızı kontrol edip tekrar deneyin.')
+  } finally {
+    button.disabled = false
+    button.removeAttribute('aria-busy')
+    button.querySelector('span').textContent = 'PDF indir'
+  }
 })
 click('export', () => {
   const a = document.createElement('a')
@@ -1714,7 +1784,9 @@ v.canvas.addEventListener('pointermove', (e) => {
       return
     }
     if (postMode) return pointPost(e, false)
-    v.canvas.style.cursor = v.hitPost(e, true) ? 'pointer' : 'grab'
+    v.canvas.style.cursor = v.hitPost(e, true, tool === 'lanes')
+      ? 'pointer'
+      : 'grab'
     return
   }
   if (drag) {
@@ -1805,7 +1877,7 @@ v.canvas.addEventListener('pointerup', (e) => {
   if (lighting) {
     if (moved || e.button) return
     if (postMode) return pointPost(e, true)
-    return openLights(v.hitPost(e, true))
+    return openLights(v.hitPost(e, true, tool === 'lanes'))
   }
   if (drag) {
     const keep = multi

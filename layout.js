@@ -38,12 +38,27 @@ export function footprint([x, z, , , type, w, d, angle], k) {
     z: z * k,
     w: type ? w : 0.64 * k,
     d: type ? d : 0.64 * k,
-    angle: type === 'road' ? angle : 0,
+    angle: type === 'road' || type === 'bridge' ? angle : 0,
   }
 }
 export function intersects(a, b) {
-  // Project a road and an axis-aligned obstacle onto both pairs of axes.
-  if (b.angle) return intersects(b, { ...a, angle: 0 })
+  // Compare oriented footprints in the second object's local axes.
+  if (b.angle) {
+    const c = Math.cos(b.angle),
+      s = Math.sin(b.angle),
+      x = a.x - b.x,
+      z = a.z - b.z
+    return intersects(
+      {
+        x: c * x + s * z,
+        z: c * z - s * x,
+        w: a.w,
+        d: a.d,
+        angle: (a.angle || 0) - b.angle,
+      },
+      { x: 0, z: 0, w: b.w, d: b.d },
+    )
+  }
   if (a.angle) {
     const c = Math.cos(a.angle),
       s = Math.sin(a.angle),
@@ -77,6 +92,13 @@ export function poleIssue(item, posts, boxes, k) {
       w > 600
     )
       return 'Yol en az 0,5 m uzunlukta, 0,5–50 m genişlikte olmalı'
+  } else if (type === 'bridge') {
+    if (
+      item.length !== 8 ||
+      !Number.isFinite(item[7]) ||
+      ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
+    )
+      return 'Kantar ölçülerini ve açıyı kontrol edin'
   } else if (item.length === 7) {
     if (
       !['small', 'large', 'office'].includes(type) ||
@@ -101,35 +123,55 @@ export function poleIssue(item, posts, boxes, k) {
     }
     if (intersects(rect, { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k }))
       return 'Giriş binası'
-    if (
-      posts.some((p) => p[4] !== 'road' && intersects(rect, footprint(p, k))) ||
-      boxes.some((b) => intersects(rect, b))
-    )
-      return 'Yol üzerinde engel var'
+    if (boxes.some((b) => intersects(rect, b))) return 'Yol üzerinde engel var'
     return ''
   }
   const a = rect.w / (2 * k),
     b = rect.d / (2 * k)
+  if (type === 'bridge') {
+    const c = Math.cos(rect.angle),
+      s = Math.sin(rect.angle)
+    for (const i of [-a, a])
+      for (const j of [-b, b])
+        if (!inside(x + i * c - j * s, z + i * s + j * c, outline))
+          return 'Saha sınırı dışında'
+    if (
+      outline.some(([u, v]) =>
+        intersects(rect, { x: u * k, z: v * k, w: 0, d: 0 }),
+      )
+    )
+      return 'Saha sınırı dışında'
+    if (intersects(rect, { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k }))
+      return 'Giriş binası'
+    if (
+      intersects(rect, { x: 116 * k, z: 110 * k, w: 3 * k, d: 94 * k }) ||
+      intersects(rect, { x: 29 * k, z: 1.3 * k, w: 49 * k, d: 2 * k })
+    )
+      return 'Yaya yolu'
+  } else {
+    if (
+      !edge &&
+      (![-a, a].every((dx) =>
+        [-b, b].every((dz) => inside(x + dx, z + dz, outline)),
+      ) ||
+        outline.some(([u, v]) => Math.abs(x - u) < a && Math.abs(z - v) < b))
+    )
+      return 'Saha sınırı dışında'
+    if (
+      (Math.abs(x - 116) < 1.5 + a && Math.abs(z - 110) < 47 + b) ||
+      (Math.abs(x - 29) < 24.5 + a && Math.abs(z - 1.3) < 1 + b)
+    )
+      return 'Yaya yolu'
+    if (Math.abs(x - 374) < 7 + a && Math.abs(z - 178) < 7.5 + b)
+      return 'Giriş binası'
+  }
   if (
-    !edge &&
-    (![-a, a].every((dx) =>
-      [-b, b].every((dz) => inside(x + dx, z + dz, outline)),
-    ) ||
-      outline.some(([u, v]) => Math.abs(x - u) < a && Math.abs(z - v) < b))
-  )
-    return 'Saha sınırı dışında'
-  if (
-    (Math.abs(x - 116) < 1.5 + a && Math.abs(z - 110) < 47 + b) ||
-    (Math.abs(x - 29) < 24.5 + a && Math.abs(z - 1.3) < 1 + b)
-  )
-    return 'Yaya yolu'
-  if (Math.abs(x - 374) < 7 + a && Math.abs(z - 178) < 7.5 + b)
-    return 'Giriş binası'
-  if (
-    posts.some((p) =>
-      !type && !p[4]
-        ? Math.abs(x - p[0]) < 2.6 && Math.abs(z - p[1]) < 1
-        : intersects(rect, footprint(p, k)),
+    posts.some(
+      (p) =>
+        p[4] !== 'road' &&
+        (!type && !p[4]
+          ? Math.abs(x - p[0]) < 2.6 && Math.abs(z - p[1]) < 1
+          : intersects(rect, footprint(p, k))),
     )
   )
     return 'Başka bir nesneyle çakışıyor'

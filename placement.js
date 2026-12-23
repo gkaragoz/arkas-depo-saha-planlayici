@@ -60,6 +60,7 @@ export function placement({
       reason:
         {
           office: 'Konteyner ofis',
+          bridge: 'Kantar',
           road: 'Yol',
           small: 'Elektrik panosu',
           large: 'Elektrik panosu',

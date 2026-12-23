@@ -1196,12 +1196,102 @@ aside.editing #art {
   border-radius: 8px;
   padding: 9px;
 }
+#bridgeOptions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#bridgeAngle {
+  width: 72px;
+  margin-left: 6px;
+  border: 1px solid #dce3ed;
+  padding: 7px;
+  border-radius: 7px;
+}
+#alignRoad {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.planning #tools #bridges {
+  display: none;
+}
+@media (max-width: 1570px) {
+  header #saved {
+    display: none;
+  }
+}
+@media (max-width: 1460px) {
+  header #tools button {
+    padding: 0 5px;
+  }
+  header #tools {
+    gap: 2px;
+  }
+  header #export {
+    margin: 0;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 1320px) {
+  header #tools span {
+    display: none;
+  }
+}
+@media (max-width: 388px) {
+  header #export {
+    padding: 0;
+    min-width: 22px;
+  }
+}
 .planning #tools :is(#lanes, #offices) {
   display: none;
 }
 header button,
 #saved {
   white-space: nowrap;
+}
+#pdf {
+  min-width: 106px;
+  padding: 0 12px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+#pdf[aria-busy] {
+  cursor: progress;
+}
+.planning #pdf {
+  display: none;
+}
+@media (max-width: 1490px) {
+  header #saved {
+    display: none;
+  }
+}
+@media (max-width: 1130px) {
+  header #export span {
+    display: none;
+  }
+}
+@media (max-width: 995px) {
+  header #project {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  header #pdf {
+    min-width: 32px;
+    padding: 0 5px;
+  }
+  #pdf span {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  header .brand {
+    display: none;
+  }
 }
 @media (max-width: 1520px) {
   header {
