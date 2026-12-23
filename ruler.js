@@ -1,4 +1,3 @@
-import { segmentKey } from './cue-list.js'
 import { outline, footprint } from './layout.js'
 import { corners } from './pdf-model.js'
 import './ruler.css'
@@ -33,7 +32,7 @@ export function validMeasures(lines) {
     )
   )
 }
-export function createRuler(v, read, save, stop, timingPrefix) {
+export function createRuler(v, read, save, stop) {
   const el = (id) => document.getElementById(id),
     panel = el('measurePanel'),
     svg = el('measureOverlay'),
@@ -387,10 +386,7 @@ export function createRuler(v, read, save, stop, timingPrefix) {
         (draft ? 'stroke-dasharray="5 4"' : '') +
         '/>'
       const caption = !draft && read().measureLabels?.[i]?.[j]
-      const s =
-          (draft ? '' : timingPrefix(segmentKey(a, b))) +
-          (caption ? caption + ' ' : '') +
-          fmt(dist(a, b) * k),
+      const s = (caption ? caption + ' ' : '') + fmt(dist(a, b) * k),
         width = s.length * 7 + 14,
         cx = (x + u) / 2,
         cy = (y + w) / 2

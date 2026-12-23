@@ -1,12 +1,14 @@
 import { drawMeasures } from './film-measures.js'
-import { addFence } from './fence.js'
-import { drawBuilding } from './building.js'
+import {
+  addParts,
+  drawPost,
+  containerMaterials,
+  containerDetails,
+} from './yard-models.js'
+import { walkways } from './walk.js'
 import * as T from 'three'
 import { aerial } from './imagery.js'
 import { frameAt } from './film-model.js'
-const ink = '#122b46',
-  teal = '#00846c',
-  white = '#ffffff'
 const ease = (f) => {
   const t = Math.min(1, Math.max(0, f))
   return t * t * (3 - 2 * t)
@@ -55,59 +57,38 @@ export async function filmView(f, canvas) {
   photo.material.transparent = false
   photo.material.color.set('#f4f5fa')
   scene.add(photo)
-  const cube = new T.BoxGeometry(),
-    mat = new T.MeshLambertMaterial()
-  function block(x, y, z, w, h, d, color, angle = 0) {
-    const o = new T.Mesh(cube, new T.MeshLambertMaterial({ color }))
-    o.scale.set(w, h, d)
-    o.position.set(x, y + h / 2, z)
-    o.rotation.y = -angle
-    scene.add(o)
-  }
-  for (const a of f.m.equipment) {
-    const { x, z, w, d, color, angle, type } = a
-    if (type === 'fence') addFence(scene, a)
-    else if (type === 'lamp') {
-      block(x, 0, z, 0.19, a.h, 0.19, ink)
-      block(x, a.h, z, 1.6, 0.25, 0.45, white)
-    } else if (type === 'road' || type === 'walk') {
-      block(x, 0, z, w, 0.07, d, type === 'road' ? '#687783' : teal, angle)
-      if (type === 'road')
-        for (let s = 2; s < w; s += 5)
-          block(
-            x + Math.cos(angle) * (s - w / 2),
-            0.08,
-            z + Math.sin(angle) * (s - w / 2),
-            2,
-            0.05,
-            0.14,
-            white,
-            angle,
-          )
-    } else if (type === 'building') drawBuilding(block, a, 0.12)
-    else block(x, 0.12, z, w, a.h || 1, d, color, angle)
-  }
-  const ribs = document.createElement('canvas')
-  ribs.width = 256
-  ribs.height = 64
-  const rc = ribs.getContext('2d')
-  rc.fillStyle = '#fff'
-  rc.fillRect(0, 0, 256, 64)
-  rc.fillStyle = '#c2c8d1'
-  for (let i = 5; i < 255; i += 11) rc.fillRect(i, 3, 3, 58)
-  rc.strokeStyle = '#64738c'
-  rc.lineWidth = 4
-  rc.strokeRect(0, 0, 256, 64)
-  const tex = new T.CanvasTexture(ribs)
-  tex.colorSpace = T.SRGBColorSpace
-  mat.map = tex
-  const cargo = new T.InstancedMesh(cube, mat, Math.max(1, f.boxes.length)),
+  const cube = new T.BoxGeometry()
+  const ground = new T.Group()
+  ground.scale.set(f.m.k, 1, f.m.k)
+  scene.add(ground)
+  walkways(ground, false)(0, 1)
+  const parts = []
+  const append = (...args) => parts.push(args)
+  for (const post of f.posts) drawPost(ground, append, post, f.m.k)
+  const solid = new T.MeshStandardMaterial()
+  if (parts.length) addParts(ground, cube, solid, parts, false)
+  parts.length = 0
+  // Keep detail instances in cargo order so the visible prefix follows the timeline.
+  const starts = f.boxes.map(({ item }) => {
+    const start = parts.length
+    containerDetails(append, item)
+    return start
+  })
+  starts.push(parts.length)
+  const details = parts.length
+    ? addParts(scene, cube, solid, parts, false)
+    : null
+  if (details) details.frustumCulled = false
+  const { normal } = containerMaterials()
+  const cargo = new T.InstancedMesh(cube, normal, Math.max(1, f.boxes.length)),
     dummy = new T.Object3D()
   cargo.frustumCulled = false
   scene.add(cargo)
   function put(i, lift = 0) {
     const b = f.boxes[i].item
-    dummy.position.set(b.x, b.y + b.h / 2 + lift + 0.16, b.z)
+    dummy.position.set(b.x, b.y + b.h / 2 + lift + 0.3, b.z)
+    for (let j = starts[i]; j < starts[i + 1]; j++)
+      details.instanceMatrix.array[j * 16 + 13] = parts[j][1] + lift
     dummy.scale.set(Math.max(b.w, b.d), b.h, Math.min(b.w, b.d))
     dummy.rotation.y = b.d > b.w ? Math.PI / 2 : 0
     dummy.updateMatrix()
@@ -115,7 +96,8 @@ export async function filmView(f, canvas) {
     cargo.setColorAt(i, new T.Color(lift ? '#ffb83d' : b.color))
   }
   f.boxes.forEach((_, i) => put(i))
-  let prior = []
+  let prior = [],
+    detailsDirty = false
   function pos(x, z, h = 0) {
     const p = new T.Vector3(x, h, z).project(cam)
     if (Math.abs(p.z) > 1) return [NaN, NaN]
@@ -211,16 +193,28 @@ export async function filmView(f, canvas) {
     }
     let target = guided ? mix(2, active.height / 2 + lift * 0.5, phase) : 2
     if (c.cue || c.previous) {
-      const pose = (a) =>
-        a
-          ? [
-              a.x,
-              a.z,
-              Math.max(45, a.w * 1.55, (a.d + a.y) * 2.65),
-              a.y / 2,
-              a.marks ? 1.23 : 0.92,
-            ]
-          : [...overview, 2, 1.1]
+      const pose = (a) => {
+        if (!a) return [...overview, 2, 1.1, 0]
+        const front = [
+          'office',
+          'small',
+          'large',
+          'building',
+          'fence',
+        ].includes(a.type)
+        const span = Math.hypot(a.w, a.d)
+        const size = front
+          ? Math.max(6, 1.65 * span, 3 * a.y + span * 0.95)
+          : Math.max(a.type ? 12 : 45, a.w * 1.55, (a.d + a.y) * 2.65)
+        return [
+          a.x,
+          a.z,
+          size,
+          a.y / 2,
+          front ? 0.46 : 0.92,
+          front ? 0.32 - a.angle : 0,
+        ]
+      }
       const from = pose(c.previous),
         to = pose(wide ? null : c.cue)
       const u = ease(fraction)
@@ -229,7 +223,8 @@ export async function filmView(f, canvas) {
         Math.sin(Math.PI * u) *
         Math.hypot(from[0] - to[0], from[1] - to[1]) *
         0.45
-      heading = 0
+      const turn = to[5] - from[5]
+      heading = from[5] + u * Math.atan2(Math.sin(turn), Math.cos(turn))
     }
     const distance =
       width / (2 * cam.aspect * Math.tan((cam.fov * Math.PI) / 360))
@@ -253,30 +248,37 @@ export async function filmView(f, canvas) {
       })
     }
     cargo.count = inspect ? count : count + prior.length
+    if (details) {
+      details.count = starts[cargo.count]
+      if (prior.length || detailsDirty)
+        details.instanceMatrix.needsUpdate = true
+      detailsDirty = prior.length > 0
+    }
     cargo.instanceMatrix.needsUpdate = true
     if (cargo.instanceColor) cargo.instanceColor.needsUpdate = true
     render.render(scene, cam)
     ctx.drawImage(render.domElement, 0, 0)
     placed.length = 0
+    const measurements = []
+    drawMeasures(ctx, cam, f.marks, (...args) => measurements.push(args))
     if (c.cue && t >= c.reveal) {
       const cue = c.cue
-      if (cue.marks) drawMeasures(ctx, cam, cue.marks, badge)
-      else {
-        const [u, v] = pos(cue.x, cue.z, cue.y)
-        ctx.beginPath()
-        ctx.moveTo(u, v)
-        ctx.lineTo(u, v - 24)
-        ctx.strokeStyle = '#1655dc'
-        ctx.lineWidth = 2
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.arc(u, v, 4, 0, Math.PI * 2)
-        ctx.fillStyle = 'white'
-        ctx.fill()
-        ctx.stroke()
-        badge(cue.text, u, v - 42, true)
-      }
+
+      const [u, v] = pos(cue.x, cue.z, cue.y)
+      ctx.beginPath()
+      ctx.moveTo(u, v)
+      ctx.lineTo(u, v - 24)
+      ctx.strokeStyle = '#1655dc'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(u, v, 4, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'
+      ctx.fill()
+      ctx.stroke()
+      badge(cue.text, u, v - 42, true)
     }
+    for (const args of measurements) badge(...args)
     ctx.font = '500 12px "Inter Variable",Arial,sans-serif'
     ctx.textAlign = 'left'
     ctx.fillStyle = '#102944ce'
@@ -289,11 +291,13 @@ export async function filmView(f, canvas) {
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose()
-        o.material?.map?.dispose()
-        o.material?.dispose()
+        if (o.isInstancedMesh) o.dispose()
+        for (const m of new Set([o.material].flat())) {
+          m?.map?.dispose()
+          m?.dispose()
+        }
       })
       for (const o of scene.children) if (o.isGroup) o.dispose?.()
-      cargo.dispose()
       render.dispose()
       render.forceContextLoss()
     },

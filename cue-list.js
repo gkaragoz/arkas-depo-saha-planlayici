@@ -1,7 +1,4 @@
 import { cargoLabels } from './scene-labels.js'
-import { annotations } from './film-measures.js'
-
-export const segmentKey = (a, b) => 'line:' + a.join(',') + ';' + b.join(',')
 const kinds = {
   small: 'Küçük pano',
   large: 'Büyük pano',
@@ -11,10 +8,7 @@ const kinds = {
   fence: 'Tel çit',
   road: 'Yol',
 }
-export function cueList(
-  data,
-  marks = annotations(data, data.k, data.posts || []),
-) {
+export function cueList(data) {
   const { B, k, posts = [], postLabels = {}, presentation } = data
   const entries = cargoLabels(B, true).map((a) => ({
     ...a,
@@ -33,6 +27,8 @@ export function cueList(
     entries.push({
       key: 'post:' + id,
       text: text.trim(),
+      type: type || 'lamp',
+      angle,
       kind: (kinds[type] || 'Direk') + ' #' + id,
       x: x * k,
       z: z * k,
@@ -41,39 +37,6 @@ export function cueList(
       d: w * s + d * c,
     })
   }
-  marks.areas.forEach((area, i) => {
-    const [x, z] = area.center
-    const extent = (j, n) =>
-      2 * Math.max(...area.rings[0].map((p) => Math.abs(p[j] - n)))
-    entries.push({
-      key: 'area:' + data.areas[i].id,
-      kind: 'Alan',
-      text: area.text,
-      x,
-      z,
-      y: 0.3,
-      w: extent(0, x),
-      d: extent(1, z),
-      marks: { areas: [area], lines: [] },
-    })
-  })
-  let index = 0
-  for (const p of data.measures || [])
-    for (let j = 1; j < p.length; j++) {
-      const line = marks.lines[index++],
-        { a, b } = line
-      entries.push({
-        key: segmentKey(p[j - 1], p[j]),
-        kind: 'Cetvel',
-        text: line.text,
-        x: (a[0] + b[0]) / 2,
-        z: (a[1] + b[1]) / 2,
-        y: 0.3,
-        w: Math.abs(a[0] - b[0]),
-        d: Math.abs(a[1] - b[1]),
-        marks: { areas: [], lines: [line] },
-      })
-    }
   const order = new Map(),
     seen = new Map()
   if (Array.isArray(presentation?.items))

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-export function walkways(scene) {
+export function walkways(scene, people = true) {
   const root = new T.Group(),
     walkers = [],
     rails = []
@@ -37,6 +37,7 @@ export function walkways(scene) {
     path.add(
       new T.Mesh(mergeGeometries(rails.splice(0)), materials.get(0xfcb322)),
     )
+    if (!people) continue
     for (let i = 0; i < (len > 50 ? 4 : 3); i++) {
       const human = new T.Group(),
         body = new T.Group(),

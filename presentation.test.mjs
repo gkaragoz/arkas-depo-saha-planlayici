@@ -69,17 +69,17 @@ try {
   await p.reload({ waitUntil: 'networkidle' })
   await click('manageFilm')
   const rows = p.locator('#cueRows .cueRow')
-  assert.equal(await rows.count(), 4)
+  assert.equal(await rows.count(), 2)
   const name = (i) => rows.nth(i).locator('strong').textContent()
   assert.equal(await name(0), 'İhracat')
   await rows.nth(1).locator('.cueIndex').fill('1')
   await key('Enter')
   assert.equal(await name(0), 'Ofis')
   await rows.nth(0).locator('.cueDuration').fill('2.5')
-  await rows.nth(2).locator('.cueDown').click()
-  assert.match(await name(2), /Geçiş/)
-  await rows.nth(3).locator('.cueGrip').dragTo(rows.nth(2))
-  assert.match(await name(2), /Depolama/)
+  await rows.nth(0).locator('.cueDown').click()
+  assert.equal(await name(1), 'Ofis')
+  await rows.nth(1).locator('.cueGrip').dragTo(rows.nth(0))
+  assert.equal(await name(0), 'Ofis')
   if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-panel.jpg' })
   const show = async (i) => {
     await rows.nth(i).locator('.cueFocus').click()
@@ -102,9 +102,8 @@ try {
   await show(1)
   assert.notEqual(await shot(), close)
   if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-focus.jpg' })
-  await show(2)
   await p.setViewportSize({ width: 390, height: 844 })
-  await show(3)
+  await show(0)
   if (process.env.CUE_SHOT) await p.screenshot({ path: 'cue-mobile.jpg' })
   assert.ok(
     await p
@@ -126,8 +125,8 @@ try {
     '1 · 2,5 sn',
   )
   assert.equal(await p.locator('#sceneLabels .cargoLabel').count(), 1)
-  assert.match(await p.textContent('#areaOverlay'), /3 · 4 sn/)
-  assert.match(await p.textContent('#measureOverlay'), /4 · 4 sn/)
+  assert.doesNotMatch(await p.textContent('#areaOverlay'), /· 4 sn/)
+  assert.doesNotMatch(await p.textContent('#measureOverlay'), /· 4 sn/)
   await click('film')
   await p.waitForFunction(() => +document.querySelector('#filmSeek')?.max > 0)
   assert.doesNotMatch(await p.textContent('#filmStatus'), /açılamadı/)
@@ -148,6 +147,13 @@ try {
       slider.dispatchEvent(new Event('input'))
       return window.texts
     }, frame)
+  for (const t of [0, 55, 60, 100000]) {
+    const labels = (await texts(t)).map((a) => a[0])
+    assert.ok(
+      labels.includes('Depolama 100,00 m²') && labels.includes('Geçiş 12,00 m'),
+      JSON.stringify(labels),
+    )
+  }
   const office = await texts(84)
   assert.equal(office.length, 1)
   assert.equal(office[0][0], 'Ofis')

@@ -69,7 +69,13 @@ try {
         k: 1,
         posts: [
           [39, 17, 2, 101, 'fence', 8, 0.1, 0],
-          [47, 21, 3, 102, 'office', 6, 3],
+          [47, 21, 3, 102, 'office', 6, 3, Math.PI / 2],
+          [90, 15, 0.12, 103, 'road', 32, 6, 0.2],
+          [90, 15, 0.4, 104, 'bridge', 16, 3, 0.2],
+          [57, 31, 1.4, 105, 'small', 0.7, 0.5, -0.8],
+          [64, 25, 2, 106, 'large', 2, 0.6, 2],
+          [83, 36, 9, 107, 'building', 12, 8, 0.5, 3],
+          [112, 20, 10, 108],
         ],
         measures: [
           [
@@ -104,7 +110,25 @@ try {
             ],
           },
         ],
-        postLabels: { 101: 'Batı çiti' },
+        postLabels: {
+          101: 'Batı çiti',
+          102: 'Ofis',
+          103: 'Yol',
+          104: 'Kantar',
+          105: 'Küçük pano',
+          106: 'Büyük pano',
+          107: 'Bina',
+          108: 'Direk',
+        },
+        presentation: {
+          items: [
+            { key: 'box:12', seconds: 4 },
+            ...Array.from({ length: 8 }, (_, i) => ({
+              key: 'post:' + (101 + i),
+              seconds: 0.5,
+            })),
+          ],
+        },
       }),
     ),
   })
@@ -180,6 +204,7 @@ try {
       v.remove()
     }
   })
+  if (process.env.FILM_OUTPUT) await download.saveAs(process.env.FILM_OUTPUT)
   console.log('Decoded MP4', playback)
   assert.deepEqual(playback.slice(0, 2), [1280, 720])
   assert.ok(Math.abs(playback[2] - duration) < 0.05)
@@ -188,13 +213,31 @@ try {
   const values = ['Geçiş 14,00 m', '7,00 m', 'Park 100,00 m²', '20,00 m²']
   for (const value of values)
     assert.ok(captions.includes(value), JSON.stringify(captions))
-  assert.ok(captions.includes('Örnek') && captions.includes('Batı çiti'))
+  for (const label of [
+    'Örnek',
+    'Batı çiti',
+    'Ofis',
+    'Yol',
+    'Kantar',
+    'Küçük pano',
+    'Büyük pano',
+    'Bina',
+    'Direk',
+  ])
+    assert.ok(captions.includes(label), label)
   assert.ok(
     captions.every((c) =>
       [
         ...values,
         'Örnek',
         'Batı çiti',
+        'Ofis',
+        'Yol',
+        'Kantar',
+        'Küçük pano',
+        'Büyük pano',
+        'Bina',
+        'Direk',
         'Google Maps · Yaklaşık saha referansı',
       ].includes(c),
     ),

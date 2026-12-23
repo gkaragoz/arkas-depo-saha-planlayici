@@ -7,7 +7,7 @@ export function managePresentation(data, onSave, external = false) {
   dialog.setAttribute('aria-labelledby', 'managerTitle')
   dialog.innerHTML = `<form id="cueForm">
  <div class="cueHead"><div><h2 id="managerTitle">Sunum yönetimi</h2><p id="cueTotal"></p></div><button type="button" aria-label="Kapat" id="cueClose">×</button></div>
- <p class="cueNote">Satırı sürükle veya sıra numarasını değiştir. Süre, kamera hedefe ulaştığında başlar.</p>
+ <p class="cueNote">Satırı sürükle veya sıra numarasını değiştir. Cetveller ve alanlar videoda sürekli görünür.</p>
  <div class="cueWorkspace"><div class="cueList">
  <div class="cueRow cueLegend"><span></span><span>Sıra</span><span>Etiket</span><span>Süre (sn)</span><span>Taşı</span></div>
  <div id="cueRows"></div></div>
@@ -167,7 +167,7 @@ export function managePresentation(data, onSave, external = false) {
   })
   if (!rows.length) {
     list.textContent =
-      'Sahnede bir objeye etiket ekle veya ölçüm çiz. Sunum sırasını buradan düzenleyebilirsin.'
+      'Sahnede bir objeye etiket ekle. Sunum sırasını buradan düzenleyebilirsin.'
     get('cueSave').disabled = true
   }
   summary()

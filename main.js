@@ -540,9 +540,6 @@ function groupDestination(e, show) {
     )
   return moved
 }
-let displayTimings = new Map()
-const timingPrefix = (key) =>
-  displayTimings.has(key) ? displayTimings.get(key) + '  |  ' : ''
 const ruler = createRuler(
   v,
   state,
@@ -561,14 +558,12 @@ const ruler = createRuler(
       labels,
     ),
   stop,
-  timingPrefix,
 )
 const areaTool = createAreaTool(
   v,
   state,
   (next) => commit(B, k, sample, true, posts, bounds, stages, measures, next),
   stop,
-  timingPrefix,
 )
 click('areaTool', () => {
   const open = !areaTool.active
@@ -1128,8 +1123,7 @@ function update() {
     (sample ? 'Örnek plan' : 'Yerel kayıt')
   if (saveError) el('saved').textContent = 'Kaydedilemedi'
   renderLights()
-  displayTimings = timingMap(state())
-  v.showTimings(displayTimings)
+  v.showTimings(timingMap(state()))
   renderBounds()
   icons()
 }

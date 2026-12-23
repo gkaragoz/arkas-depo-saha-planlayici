@@ -66,3 +66,19 @@ test('Two captions on one stack build it once and preserve unlabelled cargo', ()
   assert.equal(f.boxes.length, B.length)
   assert.deepEqual(new Set(f.boxes.map((b) => b.item.id)), new Set(B.map((b) => b.id)))
 })
+test('Legacy measurement timings leave object order and duration intact', () => {
+  const data = {
+    k: 1, B: [], posts: [[23, 18, 8, 1], [30, 20, 10, 2]],
+    postLabels: { 1: 'A', 2: 'B' },
+    measures: [[[1, 5], [7, 5]]],
+    areas: [{id: 8, rings: [[[20, 30], [21, 30], [21, 31], [20, 31]]]}],
+    presentation: { items: ['area:8', 'post:2', 'line:1,5;7,5', 'post:1'].map((key, i) => ({ key, seconds: i + 1 })) },
+  }
+  const plan = filmPlan(data)
+  assert.deepEqual(plan.cues.map(c => [c.text, c.seconds]), [['B', 2], ['A', 4]])
+  assert.equal(plan.marks.lines.length, 1)
+  assert.equal(plan.marks.areas.length, 1)
+  const bare = filmPlan({...data, postLabels: {}})
+  assert.equal(bare.cues.length, 0)
+  assert.equal(bare.marks.lines.length, 1)
+})

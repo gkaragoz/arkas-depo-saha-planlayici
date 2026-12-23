@@ -149,7 +149,7 @@ export function filmPlan(data, framesPerStack = 4) {
     return c
   }
   const marks = annotations(data, k, posts)
-  const cues = cueList(data, marks)
+  const cues = cueList(data)
   const byId = new Map(
     m.stacks.flatMap((stack) => stack.items.map((item) => [item.id, stack])),
   )
@@ -217,6 +217,7 @@ export function filmPlan(data, framesPerStack = 4) {
   chapter('Tamamlanan saha', site, 84)
   return {
     guided,
+    posts,
     marks,
     cues,
     m,

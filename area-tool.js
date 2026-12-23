@@ -19,7 +19,7 @@ const fmt = (n) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
-export function createAreaTool(view, read, save, stop, timingPrefix) {
+export function createAreaTool(view, read, save, stop) {
   const el = (id) => document.getElementById(id),
     svg = el('areaOverlay'),
     panel = el('areaPanel'),
@@ -492,12 +492,7 @@ export function createAreaTool(view, read, save, stop, timingPrefix) {
           )
         : q[1]
       const { gross, usable, excluded } = stats(rings)
-      const label =
-        timingPrefix('area:' + a.id) +
-        (a.label || 'A' + a.id) +
-        ' · Net ' +
-        fmt(usable) +
-        ' m²'
+      const label = (a.label || 'A' + a.id) + ' · Net ' + fmt(usable) + ' m²'
       const extra = excluded >= 0.005 ? 'Brüt ' + fmt(gross) + ' m²' : ''
       const w = Math.max(label.length, extra.length) * 7.5 + 15
       html +=
