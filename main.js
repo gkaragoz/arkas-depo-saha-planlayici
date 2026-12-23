@@ -26,6 +26,7 @@ import {
   Ruler,
   Eye,
   EyeOff,
+  Film,
   Weight,
   Container,
   Scan,
@@ -99,6 +100,7 @@ const icons = () =>
       Ruler,
       Eye,
       EyeOff,
+      Film,
       Weight,
       Container,
       Scan,
@@ -2077,6 +2079,7 @@ window.addEventListener('keyup', (e) => {
 })
 
 window.addEventListener('keydown', (e) => {
+  if (document.querySelector('#filmDialog[open]')) return
   if (studio.active()) return
   if (vertexDrag) {
     if (e.key === 'Escape') finishVertex(false)
@@ -2202,6 +2205,11 @@ studio.setup({
   },
 })
 
+click('film', async () => {
+  studio.closeStudio()
+  const { openFilm } = await import('./film.js')
+  openFilm(structuredClone(state()))
+})
 click('traffic', () => trafficIcon(v.toggleTraffic()))
 v.home(k)
 update()

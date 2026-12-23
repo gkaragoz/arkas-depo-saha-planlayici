@@ -62,7 +62,7 @@ export async function pdfGround(doc, k, opacity) {
     doc.restoreGraphicsState()
   }
 }
-async function aerial() {
+export async function aerial() {
   const mosaic = await reference()
   const map = new T.CanvasTexture(mosaic)
   map.colorSpace = T.SRGBColorSpace

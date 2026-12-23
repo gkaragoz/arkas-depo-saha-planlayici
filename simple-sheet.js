@@ -18,7 +18,7 @@ function pointSegment([x, y], [u, v], [a, b]) {
 function cross(a, b, p) {
   return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 }
-function perimeterGap(p, q) {
+export function perimeterGap(p, q) {
   let min = Infinity
   for (let i = 0; i < p.length; i++) {
     const a = p[i],

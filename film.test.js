@@ -1,0 +1,36 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { filmPlan, frameAt, typeName } from './film-model.js'
+import { demo } from './layout.js'
+test('Presentation visits each ID once, respects tiers and preserves the source', () => {
+  const data = { B: demo(), k: 1 }
+  const before = structuredClone(data)
+  const f = filmPlan(data, 4),
+    ids = new Set()
+  for (let i = 0; i < f.total; i++) {
+    const { active, count, lift } = frameAt(f, i)
+    if (!active || lift !== 0) continue
+    assert.equal(count, ids.size)
+    if (active.item.tier > 1)
+      assert.ok(ids.has(Number(active.item.base.slice(1))))
+    ids.add(active.item.id)
+  }
+  assert.equal(ids.size, data.B.length)
+  assert.equal(frameAt(f, f.total).count, data.B.length)
+  assert.deepEqual(data, before)
+})
+test('Millimetre grouping flags same-height duplicates and counts empty stages', () => {
+  const b = { ...demo()[0], label: 'Yük' }
+  const data = {
+    B: [b, { ...b, id: 999, x: b.x + 1e-12 }, { ...b, id: 1000, y: b.h }],
+    k: 1,
+  }
+  const f = filmPlan(data)
+  assert.equal(f.m.stacks.length, 1)
+  assert.equal(f.overlapsCount, 1)
+  assert.equal(f.zones.filter((z) => !z.items.length).length, 3)
+  assert.equal(f.boxes.at(-1).item.tier, 2)
+  assert.equal(typeName(b), '40′ DC')
+  assert.equal(f.boxes[0].item.label, 'Yük')
+  assert.throws(() => filmPlan({ B: [{}], k: 1 }))
+})
