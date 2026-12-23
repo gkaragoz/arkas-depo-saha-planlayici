@@ -4,7 +4,7 @@
 
 **Alan oluştur** bölümüne istediğiniz net m² değerini girip **Boş yer bul** düğmesine basın. Araç iç sınırda kayıtlı alanlardan ve engellerden arta kalan tek parça bir yer arar. Yeşil öneriyi ortasından taşıyın. **Taşırken boşluğa uyarla** açıkken şekil gerekirse değişir, mevcut net alan korunmaya çalışılır. Uygun olmayan noktada son geçerli şekil kalır. Köşeleri çekmek net hedefi değiştirir. **Alanı kaydet** ile onaylayın. Ölçümler nesne yerleştirmeyi engellemez.
 
-**Brüt** dış konturun alanıdır. **Net** için iç boşluklar, zemin konteynerleri, yollar, direkler, donatılar, sabit yaya şeritleri ve giriş binasının kontur içinde kalan kısımları bir kez düşülür. Kayıtlı iç boşluklar geometriye dahildir. Çevre uzunluğu iç halkaları da kapsar. Elle ölçüm saha dışına taşabilir. Bu değerler çizim geometrisine dayanır, işletme ve manevra paylarını içermez. PDF’de kayıtlı alanların ölçü tablosu bulunur.
+**Brüt** dış konturun alanıdır. **Net** için iç boşluklar, zemin konteynerleri, yollar, direkler, donatılar ve sabit yaya şeritlerinin kontur içinde kalan kısımları bir kez düşülür. Kayıtlı iç boşluklar geometriye dahildir. Çevre uzunluğu iç halkaları da kapsar. Elle ölçüm saha dışına taşabilir. Bu değerler çizim geometrisine dayanır, işletme ve manevra paylarını içermez. PDF’de kayıtlı alanların ölçü tablosu bulunur.
 
 **Sunum** ile mevcut planı veya **JSON seç** ile ayrı bir planı oynatın. Dosya tarayıcıda okunur ve düzenleyicideki yerleşimi değiştirmez. Bölüm düğmeleri genel görünüm, dört etap ve tamamlanan saha arasında geçiş yapar. Oynatmayı boşluk tuşuyla duraklatın. Kaydırıcı zamanı, oklar tek kareyi, hız menüsü istif başına süreyi ayarlar. **MP4 indir** sunumu baştan sona 1280 × 720, 24 kare/sn, sessiz H.264 olarak üretir. H.264 WebCodecs destekli bir tarayıcı gerekir. Dışa aktarım sürerken sekmeyi açık tutun.
 
@@ -27,6 +27,8 @@ Bir konteyneri veya grubu seçip **Etiket ekle** ya da **Seçimi etiketle** ile 
 **PDF indir** güncel planı A3 yatay vektörel paftalara ve metrik cetvellere dönüştürür. Genel plan ölçeği sahaya göre seçilir, detaylar 1:500 çizilir. %100 gerçek boyutta yazdırın ve kontrol çizgisinin 50 mm olduğunu doğrulayın. X ve Z yerel saha koordinatlarıdır. Konteyner yönü uzun eksene göre belirtilir, kapı tarafı kaydedilmez. Harita tabanlı çıktı ön planlama amaçlıdır.
 
 **Yol** aracında genişliği belirleyin, **Yol çiz** seçeneğine basın ve haritada güzergâhı tıklayın. Her bölüm ayrı kaydedilir. Esc ile bitirin. Yol üzerinde pano, ofis, kantar ve direk yerleştirilebilir. Depolama konteynerleri yol dışında kalır. Araç rotaları yollara kilitli değildir.
+
+**Yön (°)** alanına açı girin ve **Ölçü ve açıyı uygula** düğmesine basın. Pano, konteyner ofis ve kantarı seçiliyken veya yerleştirirken R ile 90° sağa, Shift+R ile 90° sola döndürebilirsiniz. Seçili nesnede ±90° düğmeleri değişikliği hemen kaydeder. Kantarı elle döndürmek otomatik yol hizalamasını kapatır.
 
 **Kantar** aracı başlangıçta 18 × 3 × 0,35 m örnek ölçüler kullanır. Boyutları ve yönü değiştirebilirsiniz. **Yola hizala** açıkken kantarın merkezinin bulunduğu yolun açısını alır. Simülasyonda kantar geçilebilir kabul edilir, tonaj hesabı yapılmaz.
 

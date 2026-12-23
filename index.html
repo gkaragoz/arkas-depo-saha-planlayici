@@ -317,7 +317,7 @@
             </select></label
           >
           <div id="equipment" hidden>
-            <div id="bridgeOptions" hidden>
+            <div id="bridgeOptions">
               <label
                 >Yön (°)<input
                   id="bridgeAngle"
@@ -325,6 +325,12 @@
                   value="0"
                   step="any"
               /></label>
+              <button id="turnLeft" title="90° sola döndür">↶ −90°</button
+              ><button id="turnRight" title="90° sağa döndür (R)">
+                ↷ +90°
+              </button>
+            </div>
+            <div id="roadAlignRow">
               <label
                 ><input id="alignRoad" type="checkbox" checked />Yola
                 hizala</label
@@ -362,7 +368,7 @@
                   value="1.2"
               /></label>
             </div>
-            <button id="eqResize">Ölçüleri uygula</button>
+            <button id="eqResize">Ölçü ve açıyı uygula</button>
           </div>
           <button class="primary" id="postAdd">
             <i data-lucide="plus"></i>Direk ekle

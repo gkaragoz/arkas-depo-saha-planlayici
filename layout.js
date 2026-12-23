@@ -38,7 +38,7 @@ export function footprint([x, z, , , type, w, d, angle], k) {
     z: z * k,
     w: type ? w : 0.64 * k,
     d: type ? d : 0.64 * k,
-    angle: type === 'road' || type === 'bridge' ? angle : 0,
+    angle: angle ?? 0,
   }
 }
 export function intersects(a, b) {
@@ -99,7 +99,8 @@ export function poleIssue(item, posts, boxes, k) {
       ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
     )
       return 'Kantar ölçülerini ve açıyı kontrol edin'
-  } else if (item.length === 7) {
+  } else if (item.length === 7 || item.length === 8) {
+    if (item.length === 8 && !Number.isFinite(item[7])) return 'Geçersiz açı'
     if (
       !['small', 'large', 'office'].includes(type) ||
       ![w, d, h].every((n) => Number.isFinite(n) && n >= 0.05 && n <= 50)
@@ -121,14 +122,12 @@ export function poleIssue(item, posts, boxes, k) {
         )
           return 'Yol saha sınırını aşıyor'
     }
-    if (intersects(rect, { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k }))
-      return 'Giriş binası'
     if (boxes.some((b) => intersects(rect, b))) return 'Yol üzerinde engel var'
     return ''
   }
   const a = rect.w / (2 * k),
     b = rect.d / (2 * k)
-  if (type === 'bridge') {
+  if (type) {
     const c = Math.cos(rect.angle),
       s = Math.sin(rect.angle)
     for (const i of [-a, a])
@@ -141,8 +140,6 @@ export function poleIssue(item, posts, boxes, k) {
       )
     )
       return 'Saha sınırı dışında'
-    if (intersects(rect, { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k }))
-      return 'Giriş binası'
     if (
       intersects(rect, { x: 116 * k, z: 110 * k, w: 3 * k, d: 94 * k }) ||
       intersects(rect, { x: 29 * k, z: 1.3 * k, w: 49 * k, d: 2 * k })
@@ -162,8 +159,6 @@ export function poleIssue(item, posts, boxes, k) {
       (Math.abs(x - 29) < 24.5 + a && Math.abs(z - 1.3) < 1 + b)
     )
       return 'Yaya yolu'
-    if (Math.abs(x - 374) < 7 + a && Math.abs(z - 178) < 7.5 + b)
-      return 'Giriş binası'
   }
   if (
     posts.some(

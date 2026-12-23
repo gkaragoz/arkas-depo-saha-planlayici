@@ -241,7 +241,6 @@ export async function downloadPlan(snapshot) {
       ['Direk', types.lamp[2]],
       ['Araç yolu', types.road[2]],
       ['Yaya yolu', types.walk[2]],
-      ['Giriş', types.gate[2]],
     ]
     entries.forEach(([s, c], i) => {
       const x = 15 + i * 35.8
@@ -804,7 +803,7 @@ export async function downloadPlan(snapshot) {
   table(
     'T',
     'Saha donatıları ve yapılar',
-    'Ölçüler metre cinsindendir. Direklerde temel izi, yollarda eksen uzunluğu ve yol genişliği verilmiştir. Giriş binası ile yaya yolları semboliktir.',
+    'Ölçüler metre cinsindendir. Direklerde temel izi, yollarda eksen uzunluğu ve yol genişliği verilmiştir. Yaya yolları semboliktir.',
     [
       'Kod',
       'Nesne',

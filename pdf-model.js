@@ -56,7 +56,6 @@ export const types = {
   road: ['Y', 'Araç yolu', '#cbd4de'],
   lamp: ['D', 'Aydınlatma direği', '#234666'],
   walk: ['W', 'Yaya yolu', '#54bb9c'],
-  gate: ['G', 'Giriş binası', '#b7a899'],
 }
 export const pad = (n) => String(n).padStart(2, '0')
 const tile = (x, z) => [Math.floor((x + 10) / 160), Math.floor((z + 10) / 80)]
@@ -89,7 +88,6 @@ export function planModel({ B, k, sample, posts, bounds, stages, grid }) {
   }))
   // Geometry matches the static meshes in scene.js and walk.js.
   for (const [x, z, w, d, angle, type, id, h] of [
-    [374, 178, 11, 12, 0.15, 'gate', 1, 4],
     [29, 1.28, 44, 1.94, 0, 'walk', 1, null],
     [116, 110, 87, 1.94, Math.PI / 2, 'walk', 2, null],
   ]) {

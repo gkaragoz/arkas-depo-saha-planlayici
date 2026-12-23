@@ -1244,6 +1244,17 @@ aside.editing #art {
   justify-content: space-between;
   gap: 8px;
 }
+#bridgeOptions button {
+  padding: 5px;
+  font-size: 12px;
+  background: #eef4ff;
+  color: #225aca;
+  white-space: nowrap;
+}
+#roadAlignRow {
+  font-size: 12px;
+  margin: 5px 0;
+}
 #bridgeAngle {
   width: 72px;
   margin-left: 6px;

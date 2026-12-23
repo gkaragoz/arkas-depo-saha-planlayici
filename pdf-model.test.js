@@ -42,6 +42,24 @@ test('A calibrated model preserves measured widths, tier ordering and label keys
   assert(Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - 18) < 1e-6)
   assert(Math.abs(m.boundaries[0].area - 39518.6 * 1.44) < 0.01)
 })
+test('Equipment angles persist in plans and alter collision axes, old gate is clear', () => {
+  for (const type of ['office', 'small', 'large', 'bridge']) {
+    const o = [180, 90, 2, 101, type, 8, 2, Math.PI / 2]
+    assert.ok(validPosts([o], 1))
+    const model = planModel({
+      k: 1,
+      posts: [o],
+      bounds: striped,
+      stages: regions,
+      B: [],
+    })
+    assert.equal(model.equipment.find((p) => p.id === 101).angle, Math.PI / 2)
+    assert.ok(!model.equipment.some((p) => p.type === 'gate'))
+    assert.ok(poleIssue(o, [], [{ x: 180, z: 93, w: 1, d: 1 }], 1))
+    assert.equal(poleIssue(o, [], [{ x: 183, z: 90, w: 1, d: 1 }], 1), '')
+  }
+  assert.equal(poleIssue([374, 178, 2, 45, 'office', 3, 2, 0], [], [], 1), '')
+})
 test('Distances exclude diagonal neighbours and use opposing edges', () => {
   const a = { x: 10, z: 10, w: 6, d: 2, key: 'K1' }
   const r = clearances(a, [

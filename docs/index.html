@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>SahaPlan • Kartepe Depo</title>
-    <script type="module" crossorigin src="./assets/index-D7Zvt1J1.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Y264IoNz.css">
+    <script type="module" crossorigin src="./assets/index-CmxzrmL3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-AaLiGbOz.css">
   </head>
   <body>
     <header>
@@ -319,7 +319,7 @@
             </select></label
           >
           <div id="equipment" hidden>
-            <div id="bridgeOptions" hidden>
+            <div id="bridgeOptions">
               <label
                 >Yön (°)<input
                   id="bridgeAngle"
@@ -327,6 +327,12 @@
                   value="0"
                   step="any"
               /></label>
+              <button id="turnLeft" title="90° sola döndür">↶ −90°</button
+              ><button id="turnRight" title="90° sağa döndür (R)">
+                ↷ +90°
+              </button>
+            </div>
+            <div id="roadAlignRow">
               <label
                 ><input id="alignRoad" type="checkbox" checked />Yola
                 hizala</label
@@ -364,7 +370,7 @@
                   value="1.2"
               /></label>
             </div>
-            <button id="eqResize">Ölçüleri uygula</button>
+            <button id="eqResize">Ölçü ve açıyı uygula</button>
           </div>
           <button class="primary" id="postAdd">
             <i data-lucide="plus"></i>Direk ekle

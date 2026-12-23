@@ -102,11 +102,10 @@ export function obstacles({ B, k, posts }) {
     ...B.filter((b) => !b.y).map(obstacle),
     ...posts.map((p) => obstacle(footprint(p, k))),
   ]
-  // Permanent pedestrian strips and entrance building match the PDF plan.
+  // Permanent pedestrian strips match the PDF plan.
   for (const [x, z, w, d, angle] of [
     [29, 1.28, 44, 1.94, 0],
     [116, 110, 87, 1.94, Math.PI / 2],
-    [374, 178, 11, 12, 0.15],
   ])
     occupied.push([corners({ x, z, w, d, angle })])
   return occupied

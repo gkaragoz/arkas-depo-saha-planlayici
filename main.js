@@ -147,7 +147,7 @@ const fmt = (n, d = 2) =>
     minimumFractionDigits: d,
   })
 const store = 'kartepe-v3'
-const revision = 8
+const revision = 9
 const backupKey = store + '-before-' + revision
 let lastSaved = localStorage.getItem(store),
   saveError = ''
@@ -1112,8 +1112,9 @@ function openLights(chosen = null, action = '', target = tool) {
   tool = chosen ? kind(chosen) : target
   roadStart = null
   if (previous !== tool && tool === 'bridges') setSizes('bridge', [18, 3, 0.35])
-  if (post?.[4] === 'bridge')
-    el('bridgeAngle').value = +((post[7] * 180) / Math.PI).toFixed(5)
+  if (previous !== tool) el('bridgeAngle').value = 0
+  if (post?.[4])
+    el('bridgeAngle').value = +(((post[7] ?? 0) * 180) / Math.PI).toFixed(8)
   if (previous !== tool && tool === 'offices') setSizes('office', [6, 2.4, 2.6])
   if (previous !== tool && tool === 'panels') setSizes('small', [0.8, 0.4, 1.2])
   postMode = action
@@ -1160,7 +1161,7 @@ function renderLights() {
       'X ' + fmt(post[0] * k) + ' m · Z ' + fmt(post[1] * k) + ' m'
   el('heightRow').hidden = tool !== 'lights' || postMode === 'move'
   el('roadRow').hidden = tool !== 'lanes' || postMode === 'move'
-  el('bridgeOptions').hidden = tool !== 'bridges'
+  el('roadAlignRow').hidden = tool !== 'bridges'
   el('eqW').parentElement.firstChild.textContent =
     tool === 'bridges' ? 'Boy (m)' : 'En (m)'
   el('eqD').parentElement.firstChild.textContent =
@@ -1176,7 +1177,7 @@ function renderLights() {
     ? 'Haritada serbestçe konum seçin. Kırmızı alanlar uygun değil.'
     : tool === 'lights'
       ? 'Haritadan veya listeden bir direk seçin.'
-      : 'Ölçüler metre cinsindendir. Yerleşim ızgaradan bağımsızdır.'
+      : 'Açı girip uygula veya R ile 90° döndür. Shift+R sola döndürür.'
   el('hint').textContent = postMode
     ? 'Konum seçin · Esc ile iptal'
     : label + ' seçin · Del ile silin · Ctrl+Z ile geri alın'
@@ -1202,6 +1203,8 @@ function savePost(next) {
   reset()
   lighting = true
   post = next
+  if (next?.[4])
+    el('bridgeAngle').value = +(((next[7] ?? 0) * 180) / Math.PI).toFixed(8)
   $('aside').classList.remove('closed')
   commit(B, k, false, false, next ? [...list, next] : list)
   notice(label + message + ' · Ctrl+Z ile geri al')
@@ -1211,7 +1214,10 @@ function equipment(x, z, id) {
   const [w, d, h] = sizeValues()
   if (tool === 'bridges')
     return [x, z, h, id, 'bridge', w, d, bridgeAngle(x, z)]
-  return [x, z, h, id, panelType, w, d]
+  const data = [x, z, h, id, panelType, w, d]
+  const angle = (el('bridgeAngle').valueAsNumber * Math.PI) / 180
+  if (angle !== 0) data.push(angle)
+  return data
 }
 function bridgeAngle(
   x,
@@ -1228,7 +1234,29 @@ function bridgeAngle(
   }
   return angle
 }
-el('bridgeAngle').oninput = () => (el('alignRoad').checked = false)
+el('bridgeAngle').oninput = () => {
+  if (tool === 'bridges') el('alignRoad').checked = false
+}
+function turnEquipment(step) {
+  const field = el('bridgeAngle')
+  const prev = field.value
+  const align = el('alignRoad').checked
+  field.value = ((field.valueAsNumber || 0) + step) % 360
+  if (tool === 'bridges') el('alignRoad').checked = false
+  if (post && !postMode) {
+    const next = equipment(post[0], post[1], post[3])
+    const issue = checkEquipment(next)
+    if (issue) {
+      field.value = prev
+      el('alignRoad').checked = align
+      return notice(issue)
+    }
+    savePost(next)
+  } else if (postMode && lastPostPointer) pointPost(lastPostPointer, false)
+}
+let lastPostPointer
+click('turnLeft', () => turnEquipment(-90))
+click('turnRight', () => turnEquipment(90))
 function checkEquipment(next) {
   return poleIssue(
     next,
@@ -1238,6 +1266,7 @@ function checkEquipment(next) {
   )
 }
 function pointPost(e, place) {
+  lastPostPointer = e
   const point = v.floorPoint(e)
   if (!point) return v.previewPost()
   const id = post?.[3] ?? posts.reduce((max, a) => Math.max(max, a[3]), 0) + 1
@@ -1284,7 +1313,11 @@ function pointPost(e, place) {
     return
   }
   const next = post ? [x, z, ...post.slice(2)] : equipment(x, z, id)
-  if (post?.[4] === 'bridge') next[7] = bridgeAngle(x, z, post[7])
+  if (post?.[4] && tool !== 'lanes') {
+    const angle = (el('bridgeAngle').valueAsNumber * Math.PI) / 180
+    if (tool === 'bridges') next[7] = bridgeAngle(x, z, angle)
+    else if (angle !== 0 || next.length === 8) next[7] = angle
+  }
   const issue = checkEquipment(next)
   if (place) return issue ? notice(issue) : savePost(next)
   v.previewPost(
@@ -1301,8 +1334,8 @@ function pointPost(e, place) {
         ' m · ' +
         fmt(point.z, 3) +
         ' m' +
-        (tool === 'bridges'
-          ? ' · ' + fmt((next[7] * 180) / Math.PI) + '°'
+        (next[4] && tool !== 'lanes'
+          ? ' · ' + fmt(((next[7] ?? 0) * 180) / Math.PI) + '°'
           : ''),
     issue ? 'invalid' : 'valid',
   )
@@ -2169,6 +2202,19 @@ window.addEventListener('keydown', (e) => {
   ) {
     e.preventDefault()
     if (B.length) selectMany(B)
+    return
+  }
+  if (
+    lighting &&
+    tool !== 'lights' &&
+    tool !== 'lanes' &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    e.key.toLowerCase() === 'r'
+  ) {
+    e.preventDefault()
+    if (!e.repeat) turnEquipment(e.shiftKey ? -90 : 90)
     return
   }
   if (lighting && e.key === 'Delete' && post && !postMode && !e.repeat) {

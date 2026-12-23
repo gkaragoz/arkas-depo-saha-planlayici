@@ -1,4 +1,4 @@
-import { outline, poles, footprint } from './layout.js'
+import { outline, poles, footprint, intersects } from './layout.js'
 import { conflict } from './planning.js'
 
 function inside(x, z, p) {
@@ -37,6 +37,22 @@ export function network(o, fixed, k, posts = poles) {
         base[z * W + x] = 0
     }
   function obstacle(map, b) {
+    if (b.angle) {
+      const radius = Math.hypot(b.w, b.d) / 2
+      for (
+        let z = Math.max(0, Math.floor(b.z - radius - halfZ));
+        z <= Math.min(H - 1, b.z + radius + halfZ);
+        z++
+      )
+        for (
+          let x = Math.max(0, Math.floor(b.x - radius - halfX));
+          x <= Math.min(W - 1, b.x + radius + halfX);
+          x++
+        )
+          if (intersects(b, { x, z, w: 2 * halfX, d: 2 * halfZ }))
+            map[z * W + x] = -1
+      return
+    }
     const l = Math.max(0, Math.ceil(b.x - b.w / 2 - halfX)),
       r = Math.min(W, Math.floor(b.x + b.w / 2 + halfX) + 1)
     if (l >= r) return
@@ -53,7 +69,6 @@ export function network(o, fixed, k, posts = poles) {
     ...posts
       .filter((p) => !['road', 'bridge'].includes(p[4]))
       .map((p) => footprint(p, k)),
-    { x: 374 * k, z: 178 * k, w: 14 * k, d: 15 * k },
     { x: 116 * k, z: 110 * k, w: 3 * k, d: 94 * k },
     { x: 29 * k, z: 1.3 * k, w: 49 * k, d: 2 * k },
   ]

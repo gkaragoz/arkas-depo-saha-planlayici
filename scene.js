@@ -511,8 +511,6 @@ shed(98, 228, 68, 47, 8, false, -0.12)
 shed(216, 289, 182, 53, 14, true, -0.22)
 shed(375, 370, 360, 67, 15, false, -0.22)
 flush(land)
-shed(374, 178, 11, 12, 4, false, -0.15)
-const gate = flush(land)
 for (let i = 0; i < 8; i++)
   shed(303 + i * 45, -200 + i * 9, 24, 34, 7, false, -0.18)
 for (let i = 0; i < 12; i++) {
@@ -525,6 +523,22 @@ const lamps = new T.Group()
 land.add(lamps)
 let lampList = [],
   badges = []
+function rotatedParts(x, z, a = 0) {
+  if (!a) return box
+  const c = Math.cos(a),
+    s = Math.sin(a)
+  return (u, y, v, w, h, d, color) =>
+    box(
+      x + (u - x) * c - (v - z) * s,
+      y,
+      z + (u - x) * s + (v - z) * c,
+      w,
+      h,
+      d,
+      color,
+      -a,
+    )
+}
 export function drawPosts(posts, selected, editing) {
   clear(lamps)
   badges.forEach((b) => b.remove())
@@ -590,6 +604,7 @@ export function drawPosts(posts, selected, editing) {
     } else if (post[4] === 'office') {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x
+      const box = rotatedParts(x, z, post[7])
       const trim = active ? 0x175aff : 0x214577
       box(x, 0.3 + h / 2, z, w, h, d, 0xf3f7ff)
       for (const t of [0.05, 0.95])
@@ -636,6 +651,7 @@ export function drawPosts(posts, selected, editing) {
     } else if (post[4]) {
       const w = post[5] / land.scale.x,
         d = post[6] / land.scale.x
+      const box = rotatedParts(x, z, post[7])
       const trim = active ? 0x175aff : 0x374964
       box(x, 0.3 + h * 0.5, z, w, h, d, active ? 0x8db7ff : 0xc3cedb)
       box(x, 0.3 + h * 0.06, z, w, h * 0.12, d, trim)
@@ -1175,8 +1191,7 @@ scene.add(vehicles)
 const fleet = traffic(vehicles)
 export const objectsShown = () => cargo.visible
 export function showObjects(show) {
-  for (const group of [cargo, lamps, gate, paint, vehicles])
-    group.visible = show
+  for (const group of [cargo, lamps, paint, vehicles]) group.visible = show
   renderer.shadowMap.needsUpdate = true
   refresh()
 }
